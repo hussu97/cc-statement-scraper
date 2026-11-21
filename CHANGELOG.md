@@ -1,5 +1,16 @@
 # Changelog
 
+## A re-parse applies parser fixes; SIB payments; FAB supplementary pages — 2026-11-21
+
+### Backend (Supabase)
+
+- **fix** A re-parse re-reads the statement lines it keeps (migration `20261121142038`). Lines are keyed by dates, amounts, direction and description, so a re-parse used to keep an unchanged line exactly as first read: a parser fix to its kind, its card or its merchant name never reached a statement already ingested. A kept line now takes the new parse's kind, card, country, description, time, FX rate and raw fields when any changed, keeps its code and evidence, and its transaction is re-derived. pgTAP `86_reparse_rereads_kept_lines`.
+
+### Parser
+
+- **fix** SIB transaction history (parser 2026.11.21.2): a card payment printed "PAYMENT-RECEIVED, THANK YOU" is a payment, not a refund that offsets spend (only "Credit Card Payment" was recognised).
+- **fix** FAB card statements: a supplementary card's section that runs onto the next page stays on that card. Every page's header repeats the main card's number, and the parser read it as the start of the main card's section, so the rows after a page break were filed under the main card and their SMS could never match. Only a "Main Card :" header returns to the main card. Test `test_fab_card_sections.py`; golden parity allows the corrected cards.
+
 ## The release hook stages as the right GitHub account — 2026-11-21
 
 ### iOS

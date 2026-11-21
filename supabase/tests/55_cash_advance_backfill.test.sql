@@ -73,9 +73,12 @@ select is((select spend_aed from public.v_spend where profile_code = pg_temp.v('
           147.45::numeric, 'a cash advance still counts as spend');
 select is(private.mark_paired_cash_advances(), 0, 'running it again changes nothing');
 
--- ═══ re-ingesting the old parse keeps the corrected kind (a revived line is not rewritten) ═══
-select public.ingest_parsed_document(pg_temp.v('doc'), pg_temp.statement());
+-- ═══ a re-parse with today's parser (2026.10.20 reads the pair itself) keeps the cash advance ═══
+-- (Since 20261121142038 a re-parse re-reads a kept line's kind, so the parse decides it.)
+select public.ingest_parsed_document(pg_temp.v('doc'), jsonb_set(pg_temp.statement(), '{statements,0,lines,1,kind}', '"cash_advance"'));
 select is(pg_temp.kind_of('DTBKEN NAIROBI KEN'), 'cash_advance', 're-ingesting the same document keeps the cash advance');
+select is((select count(*)::int from public.transactions where profile_code = pg_temp.v('p') and description = 'DTBKEN NAIROBI KEN'),
+          1, 'as the same transaction');
 
 select * from finish();
 rollback;

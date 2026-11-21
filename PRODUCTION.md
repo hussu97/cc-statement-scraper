@@ -987,7 +987,7 @@ Deploy Supabase job failed at `supabase migration fetch --linked` (investigate; 
   two cards. If the new card had already landed on a second account, `add_replacement_card`
   refuses (`23505`); move it by hand only after a backup.
 - **Re-parse after a parser fix:** deploy the parser, then `select requeue_documents('<prf_…>')`
-  as an owner (or from Cards & Statements → documents in the web app). Re-ingest is in place, so codes, categories and
+  as an owner (or from Cards & Statements → documents in the web app). Re-ingest is in place (kept lines take the new parse's kind, card and description, 20261121142038), so codes, categories and
   notes survive.
   - Parser 2026.10.7 (FAB VAT rows become AED lines): requeue every profile with FAB documents.
     Check, expect 0: `select count(*) from public.statement_lines l join public.accounts a using (account_code)
