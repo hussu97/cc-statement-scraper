@@ -65,6 +65,10 @@ KIND_FEE_TO_PURCHASE: dict[str, int] = {}
 #     0.26398)") carries its original amount, currency and rate, and the description loses the
 #     amount; the Credit Shield premium and "VAT ON ..." are fees. amount_aed and the fingerprint
 #     are unchanged.
+#   * 2026.11.21.2: a FAB supplementary card's section that runs onto the next page stays on that
+#     card; legacy put the rows after the page break on the main card, whose number every page
+#     header repeats. Only card_last4, the fingerprint (it includes the card) and a fallback
+#     reference's card list change.
 ALLOWED_DELTAS: dict[str, set[str]] = {
     "period year corrected (DP-03/04)": set(),
     "rows legacy skipped (DP-07)": set(),
@@ -73,6 +77,7 @@ ALLOWED_DELTAS: dict[str, set[str]] = {
     "ENBD foreign row and bank charges (2026.10.10)": set(),
     "cash withdrawal is a cash advance (2026.10.20)": set(),
     "SIB history closes on the 14th (2026.10.15.1)": set(),
+    "FAB supplementary section across a page break (2026.11.21.2)": set(),
 }
 RECOVERED_LINES: dict[str, int] = {}
 
@@ -174,6 +179,39 @@ def _assert_sib_history_rebucketed(new_statements: list[dict], old_statements: l
         assert st["period_end"] is None or st["period_end"][8:] == "14", st["period_end"]
 
 
+def _fab_cards_corrected(st_new: dict, st_old: dict) -> dict | None:
+    """Allowed delta (2026.11.21.2): legacy's rows, in order, where rows legacy put on the main
+    card are on a supplementary card. Returns legacy's statement with those cards (and the
+    fingerprints and fallback reference that carry them) corrected, or None when nothing moved.
+    Rows legacy skipped (DP-07) stay extras for _assert_recovered_lines."""
+    main = st_old["primary_card_last4"]
+    old_lines = st_old["lines"]
+    lines: list[dict] = []
+    moved = False
+    for ln_new in st_new["lines"]:
+        if len(lines) == len(old_lines):
+            break
+        ln_old = old_lines[len(lines)]
+        same_row = (ln_new["txn_date"], ln_new["posting_date"], ln_new["description_raw"], ln_new["direction"]) == (
+            ln_old["txn_date"], ln_old["posting_date"], ln_old["merchant_raw"], ln_old["direction"]
+        )
+        if not same_row:
+            continue
+        if ln_new["card_last4"] != ln_old["card_last4"]:
+            assert ln_old["card_last4"] == main and ln_new["card_last4"] != main, "a row moved off a supplementary card"
+            moved = True
+            ln_old = {**ln_old, "card_last4": ln_new["card_last4"], "fingerprint": ln_new["legacy_fingerprint"]}
+        lines.append(ln_old)
+    if not moved or len(lines) != len(old_lines):
+        return None
+    reference = st_old["statement_reference"]
+    if st_old["reference_source"] == "fallback":
+        prefix = f"AUTO-FAB-{st_old['statement_date']}-"
+        assert reference.startswith(prefix) and st_new["statement_reference"].startswith(prefix)
+        reference = st_new["statement_reference"]
+    return {**st_old, "lines": lines, "statement_reference": reference}
+
+
 @pytest.mark.parametrize("golden_path", _ok_golden(), ids=_id)
 def test_golden_parity(golden_path: Path) -> None:
     golden = _load(golden_path)
@@ -192,6 +230,9 @@ def test_golden_parity(golden_path: Path) -> None:
     assert len(result["statements"]) == len(expected_statements), "statement count"
 
     for st_new, st_old in zip(result["statements"], expected_statements, strict=True):
+        if golden["bank_code"] == "FAB" and (corrected := _fab_cards_corrected(st_new, st_old)) is not None:
+            st_old = corrected
+            ALLOWED_DELTAS["FAB supplementary section across a page break (2026.11.21.2)"].add(golden_path.stem)
         if _legacy_period_impossible(st_old):
             _assert_year_corrected(st_new, st_old)
             ALLOWED_DELTAS["period year corrected (DP-03/04)"].add(golden_path.stem)

@@ -77,7 +77,9 @@ _ACCOUNT_TYPE_RE = re.compile(r"(?:Account\s+type|Card\s+issuer)\s+(.+)", re.IGN
 # ingest moves a row whose cycle changed rather than duplicating it (rebucket_history_lines),
 # and warns when an export's close day differs from the account's cycle_close_day.
 _STATEMENT_CUTOFF_DAY = 14
-_TH_PAYMENT_KEYWORDS = ("CREDIT CARD PAYMENT",)
+# A card payment reads "Credit Card Payment" (paid from an SIB account) or "PAYMENT-RECEIVED,
+# THANK YOU" (paid in from elsewhere); either is a payment, never a refund that offsets spend.
+_TH_PAYMENT_KEYWORDS = ("CREDIT CARD PAYMENT", "PAYMENT-RECEIVED", "PAYMENT RECEIVED")
 _TH_FEE_KEYWORDS = ("MURABAHA PROFIT", "FINANCE CHARGE", "SERVICE CHARGE")
 # A replaced card opens with the old card's billed balance moved onto it ("Balance Migration -
 # Retail POS"): not new spend, which the old card's rows already hold.

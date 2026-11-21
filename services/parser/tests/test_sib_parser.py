@@ -54,6 +54,7 @@ def test_sib_transaction_history_normalizes_source_signs(monkeypatch: pytest.Mon
                     "Date Details Amount",
                     "05 Jun 2026 MELTINGMOMENTSCAKESSHARJAH AED -5.00",
                     "16 May 2026 Credit Card Payment AED 49.00",
+                    "18 May 2026 PAYMENT-RECEIVED, THANK YOU AED 120.00",
                     "17 Apr 2026 CASHBACK REDEEMED AED 302.00",
                     "14 Apr 2026 MURABAHA PROFIT AED -348.90",
                     "05 Mar 2026 NAME CHEAP.COM CE6IN2PHOENIX USD -11.48",
@@ -88,6 +89,10 @@ def test_sib_transaction_history_normalizes_source_signs(monkeypatch: pytest.Mon
     assert payment.amount_original == -49.0
     assert payment.amount_aed == -49.0
     assert payment.transaction_kind == "payment"
+
+    received = txns["PAYMENT-RECEIVED, THANK YOU"]
+    assert received.amount_aed == -120.0
+    assert received.transaction_kind == "payment"
 
     cashback = txns["CASHBACK REDEEMED"]
     assert cashback.amount_original == -302.0

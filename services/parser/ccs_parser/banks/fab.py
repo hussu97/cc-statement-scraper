@@ -348,12 +348,17 @@ def parse_fab_statement(pdf_path: str | Path, pdf_password: str | None = None) -
                         page_current_holder = holder_by_last4.get(last4, main_holder)
                     continue
 
+                main_match = _MAIN_CARD_RE.search(row_text)
+                if main_match:
+                    page_current_last4 = extract_last4_masked(main_match.group(1)) or main_last4
+                    page_current_holder = main_holder
+                    continue
+
                 masked_last4 = extract_last4_masked(row_text)
                 if masked_last4 and not _DATE_RE.match(texts[0]):
-                    # Card number row (not a transaction row)
-                    if masked_last4 == main_last4:
-                        page_current_last4 = masked_last4
-                        page_current_holder = main_holder
+                    # A card number row, not a transaction: every page's header repeats the main
+                    # card's number, so it does not end a supplementary card's section (only a
+                    # "Main Card :" header does).
                     continue
 
                 row_data = _parse_txn_row(row_words, debit_x, credit_x)
