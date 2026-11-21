@@ -1,6 +1,10 @@
 # Changelog
 
-## ADCB transfer lines and FAB's due-date warning — 2026-11-21
+## One Wio statement per cycle; ADCB transfer lines; FAB's due-date warning — 2026-11-21
+
+### Backend (Supabase)
+
+- **fix** A statement PDF takes over the SMS statement of the same cycle even when the bank dates them a day apart (migration `20261121113539`). Wio's due-today SMS makes the month-end statement, but its PDF runs to the 1st and is dated the 1st, so the PDF used to become a second statement for the cycle (two anchors and a `period_overlap` review). `private.ingest_one_statement` now adopts an SMS statement of the same account dated inside the PDF's period (start exclusive, end inclusive); `private.apply_sms_statement` links a summary SMS to the statement PDF that already covers its cycle (`statement_exists`) instead of making another. pgTAP `85_sms_statement_adopted_by_pdf`.
 
 ### Parser
 
