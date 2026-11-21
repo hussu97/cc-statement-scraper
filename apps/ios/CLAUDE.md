@@ -39,6 +39,10 @@ and §11; layout and setup are in [README.md](README.md).
   `requestConfirmation`): a background automation can't show one, and iOS 26 posts the dropped
   dialog as an error notification on every run. Tell the person through `LocalNotifications`
   (same guard).
+- `NotificationRouter` implements the completion-handler forms of
+  `UNUserNotificationCenterDelegate` and completes on the main queue; the `async` forms return on
+  a background executor and UIKit aborts ("Call must be made on main thread")
+  (`NotificationDelegateGuardTests`).
 - Never log, print, breadcrumb or persist an SMS body outside the App Group outbox. Sentry
   scrubbing is tested in `TelemetryScrubberTests`.
 

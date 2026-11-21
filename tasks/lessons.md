@@ -9,6 +9,7 @@
 
 | When | Lesson |
 |---|---|
+| 2026-11-21 | [A UIKit delegate's completion runs on the main thread: implement the completion-handler form, not the `async` one](#a-uikit-delegates-completion-runs-on-the-main-thread-implement-the-completion-handler-form-not-the-async-one) |
 | 2026-11-05 | [A background automation can't show a dialog: capture intents return a value and notify](#a-background-automation-cant-show-a-dialog-capture-intents-return-a-value-and-notify) |
 | 2026-11-02 | [An SMS that names no account is booked where the bank's statement books it: check statements before choosing a template's kind](#an-sms-that-names-no-account-is-booked-where-the-banks-statement-books-it-check-statements-before-choosing-a-templates-kind) |
 | 2026-10-30 | [Synthetic test data must not echo the real case it was built for](#synthetic-test-data-must-not-echo-the-real-case-it-was-built-for) |
@@ -55,6 +56,17 @@
 | 2026-10-08 | [Tooling defaults that don't work here: `gh` account, Supabase MCP, `localhost`, pip](#tooling-defaults-that-dont-work-here-gh-account-supabase-mcp-localhost-pip) |
 
 ## Lessons
+
+### A UIKit delegate's completion runs on the main thread: implement the completion-handler form, not the `async` one
+- **What went wrong**: `NotificationRouter` implemented `UNUserNotificationCenterDelegate` with the
+  Swift `async` methods. The class is not main-actor isolated, so the method returned on a
+  background executor and iOS's bridged completion for a tapped notification ran there; UIKit
+  aborted the production app with `NSInternalInconsistencyException: Call must be made on main
+  thread`. The symbolicated stack named unrelated closures (`AccountEntrySheet.save`), which were
+  folded thunks, not the cause.
+- **The rule**: for an Objective-C delegate whose completion UIKit expects on the main thread,
+  implement the `withCompletionHandler:` form and call the handler on the main queue.
+- **Enforced by**: LedgerKit `NotificationDelegateGuardTests`.
 
 ### A background automation can't show a dialog: capture intents return a value and notify
 - **What went wrong**: Log Bank SMS returned a one-line dialog on every run. Run by a personal

@@ -109,19 +109,43 @@ enum LocalNotifications {
 
 /// Shows a notice that arrives while the app is open, and routes a tap to its
 /// `ledger://` link (LedgerKit `AppLink`).
+///
+/// The delegate methods are the completion-handler forms, and each completion
+/// runs on the main thread. The `async` forms finish on a background executor,
+/// so iOS's completion for a tapped notification ran off the main thread and
+/// UIKit aborted the app ("Call must be made on main thread", Sentry
+/// 5a56130e34a74af19b47667699384dbc). `NotificationDelegateGuardTests` keeps the
+/// `async` forms out.
 final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
     static let shared = NotificationRouter()
     /// Set by the app once its model exists; called on the main actor.
     @MainActor var open: ((URL) -> Void)?
 
-    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
-        async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        let completion = OnMain(completionHandler)
+        DispatchQueue.main.async { completion.run([.banner, .list, .sound]) }
     }
 
-    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        guard let raw = response.notification.request.content.userInfo[LocalNotifications.linkKey] as? String,
-              let url = URL(string: raw) else { return }
-        await MainActor.run { open?(url) }
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        let raw = response.notification.request.content.userInfo[LocalNotifications.linkKey] as? String
+        let url = raw.flatMap { URL(string: $0) }
+        let completion = OnMain(completionHandler)
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                if let url { self.open?(url) }
+            }
+            completion.run(())
+        }
     }
+}
+
+/// Carries iOS's completion handler (not `Sendable` in the SDK) to the main
+/// queue, the only place it is called.
+private struct OnMain<Value>: @unchecked Sendable {
+    let handler: (Value) -> Void
+    init(_ handler: @escaping (Value) -> Void) { self.handler = handler }
+    init(_ handler: @escaping () -> Void) where Value == Void { self.handler = { _ in handler() } }
+    func run(_ value: Value) { handler(value) }
 }

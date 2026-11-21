@@ -1,5 +1,11 @@
 # Changelog
 
+## Tapping a notification no longer crashes the app — 2026-11-21
+
+### iOS
+
+- **fix** Tapping a Bank Ledger notification could crash the app (`NSInternalInconsistencyException: Call must be made on main thread`). `NotificationRouter` used the `async` forms of `UNUserNotificationCenterDelegate`, which return on a background executor, so iOS's completion ran off the main thread. It now implements the completion-handler forms and completes on the main queue. Guarded by LedgerKit `NotificationDelegateGuardTests`.
+
 ## Transfers between your own accounts are linked — 2026-11-10
 
 ### Backend (Supabase)
