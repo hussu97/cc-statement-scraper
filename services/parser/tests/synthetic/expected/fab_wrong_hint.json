@@ -144,8 +144,7 @@
         "total_debits": "1200.92"
       },
       "warnings": [
-        "Bank hint ADCB did not match this PDF; parsed as FAB (detected from the PDF)",
-        "Detected due date 2026-02-26"
+        "Bank hint ADCB did not match this PDF; parsed as FAB (detected from the PDF)"
       ]
     }
   ]

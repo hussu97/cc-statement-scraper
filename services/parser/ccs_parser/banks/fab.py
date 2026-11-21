@@ -435,9 +435,6 @@ def parse_fab_statement(pdf_path: str | Path, pdf_password: str | None = None) -
             )
             for tx in transactions:
                 tx.statement_month = fallback_month
-    else:
-        if due_date is not None:
-            warnings.append(f"Detected due date {due_date.isoformat()}")
 
     result = StatementParseResult(
         bank_code=BANK_CODE,

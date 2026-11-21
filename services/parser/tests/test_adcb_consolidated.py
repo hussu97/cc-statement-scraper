@@ -27,21 +27,26 @@ def _parse(tmp_path: Path, pages: list, **settings: str) -> dict:
 
 
 @pytest.mark.parametrize(
-    ("description", "direction", "kind", "merchant", "card"),
+    ("description", "direction", "kind", "merchant", "card", "known"),
     [
-        ("PUR 11/09 GOOGLE*YOU MOUNTAIN VIEW 9211", "debit", "purchase", "GOOGLE*YOU MOUNTAIN VIEW", "9211"),
-        ("PUR 11/09 SAMPLE MART 9211", "credit", "refund", "SAMPLE MART", "9211"),
-        ("FOREIGN TRANSACTION FEE 11/09 0 784 GOOGLE*YOU9211", "debit", "fee", "FOREIGN TRANSACTION FEE", "9211"),
-        ("SERVICE CHARGES", "debit", "fee", "SERVICE CHARGES", None),
-        ("PROFIT CREDIT", "credit", "interest", "PROFIT CREDIT", None),
-        ("IPP TRANSFER TO J SAMPLE", "debit", "transfer_out", "IPP TRANSFER TO J SAMPLE", None),
-        ("INWARD REMITTANCE", "credit", "transfer_in", "INWARD REMITTANCE", None),
+        ("PUR 11/09 GOOGLE*YOU MOUNTAIN VIEW 9211", "debit", "purchase", "GOOGLE*YOU MOUNTAIN VIEW", "9211", True),
+        ("PUR 11/09 SAMPLE MART 9211", "credit", "refund", "SAMPLE MART", "9211", True),
+        ("FOREIGN TRANSACTION FEE 11/09 0 784 GOOGLE*YOU9211", "debit", "fee", "FOREIGN TRANSACTION FEE", "9211", True),
+        ("SERVICE CHARGES", "debit", "fee", "SERVICE CHARGES", None, True),
+        ("PROFIT CREDIT", "credit", "interest", "PROFIT CREDIT", None, True),
+        ("55501234 MBTRF AED150.00 TRF OUT TO ALICE SAMPLE", "debit", "transfer_out", "MOBILE BANKING TRANSFER", None, True),
+        ("55501234 MBTRF B/O ALICE SAMPLE", "credit", "transfer_in", "MOBILE BANKING TRANSFER", None, True),
+        ("900012345 B/O Alice Sample", "credit", "transfer_in", "INWARD TRANSFER", None, True),
+        ("ATM WDL 09:15 Sample Branch ATM -1 000001111", "debit", "transfer_out", "ATM WITHDRAWAL", None, True),
+        ("IPP TRANSFER TO J SAMPLE", "debit", "transfer_out", "IPP TRANSFER TO J SAMPLE", None, False),
+        ("INWARD REMITTANCE", "credit", "transfer_in", "INWARD REMITTANCE", None, False),
+        # A name that merely contains B/O is not a by-order transfer.
+        ("B/O ALICE SAMPLE", "credit", "transfer_in", "B/O ALICE SAMPLE", None, False),
     ],
 )
-def test_classify(description: str, direction: str, kind: str, merchant: str, card: str | None) -> None:
+def test_classify(description: str, direction: str, kind: str, merchant: str, card: str | None, known: bool) -> None:
     cl = classify(description, direction)
-    assert (cl.kind, cl.merchant, cl.card_last4) == (kind, merchant, card)
-    assert cl.known == (kind not in ("transfer_in", "transfer_out"))
+    assert (cl.kind, cl.merchant, cl.card_last4, cl.known) == (kind, merchant, card, known)
 
 
 def test_description_shape_hides_names_and_numbers() -> None:

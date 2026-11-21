@@ -67,6 +67,13 @@ _FX_FEE_RE = re.compile(r"^FOREIGN TRANSACTION FEE\b")
 _TRAILING_CARD_RE = re.compile(r"(?<!\d)(\d{4})$")
 _FEE_RE = re.compile(r"\b(FEES?|CHARGES?|COMMISSION|VAT)\b")
 _PROFIT_RE = re.compile(r"\bPROFIT\b")
+# Transfers ADCB prints with the counterparty's name: a mobile-banking transfer ("<ref> MBTRF
+# AED100.00 TRF OUT TO <name>", "<ref> MBTRF B/O <name>"), a transfer received by order of
+# someone ("<ref> B/O <name>") and an ATM withdrawal ("ATM WDL <time> <terminal>"). They are
+# named by their type, not by the person, so a name never becomes a merchant.
+_MBTRF_RE = re.compile(r"^\d+ MBTRF\b")
+_BY_ORDER_RE = re.compile(r"^\d+ B/O\b")
+_ATM_RE = re.compile(r"^ATM WDL\b")
 
 
 @dataclass
@@ -495,7 +502,14 @@ def classify(description: str, direction: str) -> Classified:
         return Classified("fee" if direction == "debit" else "refund", text, None, True)
     if direction == "credit" and _PROFIT_RE.search(text):
         return Classified("interest", text, None, True)
-    return Classified("transfer_out" if direction == "debit" else "transfer_in", text, None, False)
+    transfer = "transfer_out" if direction == "debit" else "transfer_in"
+    if _MBTRF_RE.match(text):
+        return Classified(transfer, "MOBILE BANKING TRANSFER", None, True)
+    if _BY_ORDER_RE.match(text):
+        return Classified(transfer, "INWARD TRANSFER", None, True)
+    if _ATM_RE.match(text):
+        return Classified(transfer, "ATM WITHDRAWAL", None, True)
+    return Classified(transfer, text, None, False)
 
 
 def description_shape(description: str) -> str:

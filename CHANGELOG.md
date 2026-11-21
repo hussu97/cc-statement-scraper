@@ -1,5 +1,12 @@
 # Changelog
 
+## ADCB transfer lines and FAB's due-date warning — 2026-11-21
+
+### Parser
+
+- **fix** ADCB consolidated statements (parser 2026.11.21.1): mobile-banking transfers ("MBTRF … TRF OUT TO", "MBTRF B/O"), transfers received by order of someone ("<ref> B/O <name>") and ATM withdrawals ("ATM WDL") are known lines, named by their type (MOBILE BANKING TRANSFER, INWARD TRANSFER, ATM WITHDRAWAL) rather than by the counterparty, so they no longer raise "line(s) have a description this parser does not know".
+- **fix** FAB card statements no longer warn "Detected due date …": finding the due date is the normal case, and it is already in the statement's `due_date`.
+
 ## Tapping a notification no longer crashes the app — 2026-11-21
 
 ### iOS

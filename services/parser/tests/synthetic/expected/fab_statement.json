@@ -143,9 +143,7 @@
         "total_credits": "1700.00",
         "total_debits": "1200.92"
       },
-      "warnings": [
-        "Detected due date 2026-02-26"
-      ]
+      "warnings": []
     }
   ]
 }
