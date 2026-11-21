@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Tests for release-config-check.sh, sentry-release.sh, ipa-crypt.sh, asc-retry.mjs and
+# Tests for release-config-check.sh, sentry-release.sh, ipa-crypt.sh, gh-account.sh, asc-retry.mjs and
 # testflight-distribute.mjs's refusals against fixture Info.plists and fake `sentry-cli` /
 # `security` binaries: nothing here reaches Sentry, App Store Connect, the keychain or a
 # real build. macOS only (plutil).
@@ -30,8 +30,9 @@ BUNDLE_OK="org.fixtureident.ledger"
 TEAM_OK="FXTEAM0123"
 PASSKEY_OK="fixturepasskeyhost.dev"
 IPA_KEY="FIXTUREIPAKEY0123456789abcdefghijklmnopqrstuv"
+GH_OWNER_TOKEN="gho_FIXTUREGHTOKEN0123456789"
 SECRETS=("fixtureref0123" "FIXTUREKEY0123456789" "fixturedsnpublic0123" "FIXTURETOKEN0123456789"
-         "fixtureident" "FXTEAM0123" "fixturepasskeyhost" "FIXTUREIPAKEY0123456789")
+         "fixtureident" "FXTEAM0123" "fixturepasskeyhost" "FIXTUREIPAKEY0123456789" "FIXTUREGHTOKEN0123456789")
 
 no_values() { # FILE LABEL
   local s
@@ -292,6 +293,56 @@ chmod +x "$T/fakessl/openssl"
 crypt OPENSSL="$T/fakessl/openssl" FAKE_LOG="$T/ssl.log" IPA_ENCRYPTION_KEY="$IPA_KEY" "$CRYPT" encrypt "$T/plain.ipa" "$T/y.enc"
 if grep -q -- "-pass env:IPA_ENCRYPTION_KEY" "$T/ssl.log"; then ok; else bad "openssl does not read the key from env"; fi
 no_values "$T/ssl.log" "openssl argv"
+
+# ── gh-account.sh: publish-build.sh stages as the account that can push (fake gh) ──
+# gh's active account may be another login; `gh auth token --user` gives the
+# owner's token, and only that token may push (fake `repos/... permissions.push`).
+mkdir -p "$T/fakegh" "$T/ghrepo"
+cat > "$T/fakegh/gh" <<'SH'
+#!/usr/bin/env bash
+who=none; [[ -n "${GH_TOKEN:-}" ]] && who=other; [[ "${GH_TOKEN:-}" == "$FAKE_GH_GOOD" ]] && who=owner
+echo "gh $* | token: $who" >> "$FAKE_LOG"
+case "$1 $2" in
+  "auth token")
+    [[ "$4" == "${FAKE_GH_LOGIN:-}" ]] || exit 1
+    printf '%s\n' "$FAKE_GH_GOOD" ;;
+  "api repos/fixture-owner/fixture-repo")
+    [[ "${GH_TOKEN:-}" == "$FAKE_GH_GOOD" ]] && echo true || echo false ;;
+esac
+exit 0
+SH
+chmod +x "$T/fakegh/gh"
+git -C "$T/ghrepo" init -q
+git -C "$T/ghrepo" remote add origin https://github.com/fixture-owner/fixture-repo.git
+gh_run() { # ENV... — sources gh-account.sh in the fixture repo, then makes one release call
+  : > "$T/gh.log"
+  # shellcheck disable=SC2016 # expanded by the inner bash, which gets its paths as $1 and $2
+  env -u GH_TOKEN -u GITHUB_TOKEN PATH="$T/fakegh:$PATH" FAKE_LOG="$T/gh.log" FAKE_GH_GOOD="$GH_OWNER_TOKEN" "$@" \
+    bash -c 'cd "$1" && source "$2" && gh_account_init || exit 1; lgh release view tag
+             echo "token left in the environment: ${GH_TOKEN+GH_TOKEN}${GITHUB_TOKEN+GITHUB_TOKEN}."' \
+    _ "$T/ghrepo" "$HERE/gh-account.sh"
+}
+gh_log_has() { if grep -q -- "$1" "$T/gh.log"; then ok; else bad "$2: gh log lacks '$1'"; sed 's/^/    /' "$T/gh.log" >&2; fi; }
+
+expect pass "gh: the remote's owner, whichever login is active" "staging on fixture-owner/fixture-repo as fixture-owner" -- \
+  gh_run FAKE_GH_LOGIN=fixture-owner
+gh_log_has "gh auth token --user fixture-owner" "owner token looked up"
+gh_log_has "gh release view tag | token: owner" "release call uses the owner's token"
+no_values "$T/gh.log" "gh argv"
+
+git -C "$T/ghrepo" config ledger.githubUser fixture-other
+expect pass "gh: ledger.githubUser names the login" "as fixture-other" -- gh_run FAKE_GH_LOGIN=fixture-other
+git -C "$T/ghrepo" config --unset ledger.githubUser
+
+expect pass "gh: GH_TOKEN from the caller wins" "as GH_TOKEN" -- gh_run GH_TOKEN="$GH_OWNER_TOKEN"
+if grep -q "auth token" "$T/gh.log"; then bad "gh: GH_TOKEN set, but a login was looked up"; else ok; fi
+# The token never stays in the environment, where xcodebuild would turn it into a build setting.
+expect pass "gh: no token left in the environment" "token left in the environment: \." -- \
+  gh_run GH_TOKEN="$GH_OWNER_TOKEN" GITHUB_TOKEN=gho_fixtureother
+
+expect fail "gh: no login for the owner" "gh has no login for 'fixture-owner'" -- gh_run FAKE_GH_LOGIN=someone-else
+expect fail "gh: a token that cannot push" "cannot push to fixture-owner/fixture-repo" -- gh_run GH_TOKEN=gho_notowner
+if grep -q "release view" "$T/gh.log"; then bad "gh: release call made without push access"; else ok; fi
 
 # ── testflight-distribute.mjs refuses to guess an identity (exits before any request) ──
 DIST="$HERE/testflight-distribute.mjs"

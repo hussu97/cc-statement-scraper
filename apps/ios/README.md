@@ -324,6 +324,11 @@ apps/ios/scripts/publish-build.sh [--keep-build]  # testflight.sh --no-upload, s
                                                # `ios-ledger-staged` release, commit build-number.json
 ```
 
+`publish-build.sh` stages as the GitHub account that can push to this repository, whichever
+`gh` login is active (`scripts/gh-account.sh`): `GH_TOKEN` if set, else
+`git config ledger.githubUser`, else the `origin` remote's owner. It must be a `gh` login on this
+Mac, and its push access is checked before the archive.
+
 * **Signing**: the team in `Config/Identity.xcconfig` (or `APPLE_TEAM_ID`), automatic,
   `-allowProvisioningUpdates` (needs an Apple Distribution identity in the keychain). Bundle ids `com.example.ledger` and
   `com.example.ledger.share` are registered with App Groups enabled; Xcode assigns

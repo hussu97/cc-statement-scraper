@@ -1,5 +1,11 @@
 # Changelog
 
+## The release hook stages as the right GitHub account — 2026-11-21
+
+### iOS
+
+- **fix** `publish-build.sh` (run by the pre-push hook on `main`) staged the IPA as whichever `gh` account was active; another login on the Mac could not write to the repository, and GitHub answered the upload with a 404 after the archive. It now picks the account itself (`apps/ios/scripts/gh-account.sh`: `GH_TOKEN`, else `git config ledger.githubUser`, else the `origin` remote's owner), checks push access before building, and passes the token to each `gh` call without leaving it in the build's environment. Tests in `release_checks_test.sh` with a fake `gh`.
+
 ## One Wio statement per cycle; ADCB transfer lines; FAB's due-date warning — 2026-11-21
 
 ### Backend (Supabase)

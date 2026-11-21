@@ -48,7 +48,11 @@ for arg in "$@"; do
 done
 
 command -v gh >/dev/null || { echo "error: gh CLI not installed" >&2; exit 1; }
-gh auth status >/dev/null 2>&1 || { echo "error: run 'gh auth login' first" >&2; exit 1; }
+# The account that can write to this repository, whichever gh login is active
+# (gh-account.sh); checked now, not after the archive.
+# shellcheck source=SCRIPTDIR/gh-account.sh
+source scripts/gh-account.sh   # the working directory is apps/ios (the cd above)
+gh_account_init
 
 # ── encryption key (checked before the slow part, not after it) ────────────
 # Held in a non-exported variable and dropped from the environment before the
@@ -133,16 +137,16 @@ echo
 echo "==> Staging Ledger build $BUILD ($COMMIT) on release $RELEASE_TAG"
 # --target: GitHub makes the tag on its own main. Without it gh uses a local tag of the same
 # name, and the clone's `ios-ledger-staged` from before the history rewrite must never be pushed.
-gh release view "$RELEASE_TAG" >/dev/null 2>&1 || \
-  gh release create "$RELEASE_TAG" --target main \
+lgh release view "$RELEASE_TAG" >/dev/null 2>&1 || \
+  lgh release create "$RELEASE_TAG" --target main \
     --title "Staged Ledger iOS build" \
     --notes "Rolling artifacts consumed by the Ledger TestFlight workflow. Replaced on every release build; not a version history." \
     --prerelease
 
-gh release upload "$RELEASE_TAG" "$ENC" "$META" --clobber
+lgh release upload "$RELEASE_TAG" "$ENC" "$META" --clobber
 # Builds staged before encryption left a plaintext Ledger.ipa on the release.
-if gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -qx 'Ledger.ipa'; then
-  gh release delete-asset "$RELEASE_TAG" Ledger.ipa --yes
+if lgh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -qx 'Ledger.ipa'; then
+  lgh release delete-asset "$RELEASE_TAG" Ledger.ipa --yes
 fi
 
 # ── record the number that was just spent ──────────────────────────────────

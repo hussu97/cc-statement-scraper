@@ -181,7 +181,10 @@ Built and signed on the Mac (free), uploaded by a Linux runner (1x):
    checks the release config, sends dSYMs and the release to Sentry, encrypts the IPA, stages
    `Ledger.ipa.enc` + `build-meta.json` on the rolling prerelease **`ios-ledger-staged`**, and
    commits `apps/ios/build-number.json`. `SKIP_RELEASE=1 git push` skips the release (checks
-   still run).
+   still run). It stages as the GitHub account that can push here, whichever `gh` login is
+   active (`apps/ios/scripts/gh-account.sh`): `GH_TOKEN` if set, else the login named by
+   `git config ledger.githubUser`, else the `origin` remote's owner. It checks push access before
+   the archive, and never leaves the token in the build's environment.
 
    Identity. The repository is public: the Apple team, bundle prefix and passkey host live only
    in the gitignored `apps/ios/Config/Identity.xcconfig` (template
