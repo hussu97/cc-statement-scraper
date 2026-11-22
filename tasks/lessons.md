@@ -9,6 +9,7 @@
 
 | When | Lesson |
 |---|---|
+| 2026-11-22 | [A write that changes no figure re-reads only what it changed: a whole `overview` per tap timed out](#a-write-that-changes-no-figure-re-reads-only-what-it-changed-a-whole-overview-per-tap-timed-out) |
 | 2026-11-21 | [A UIKit delegate's completion runs on the main thread: implement the completion-handler form, not the `async` one](#a-uikit-delegates-completion-runs-on-the-main-thread-implement-the-completion-handler-form-not-the-async-one) |
 | 2026-11-05 | [A background automation can't show a dialog: capture intents return a value and notify](#a-background-automation-cant-show-a-dialog-capture-intents-return-a-value-and-notify) |
 | 2026-11-02 | [An SMS that names no account is booked where the bank's statement books it: check statements before choosing a template's kind](#an-sms-that-names-no-account-is-booked-where-the-banks-statement-books-it-check-statements-before-choosing-a-templates-kind) |
@@ -56,6 +57,20 @@
 | 2026-10-08 | [Tooling defaults that don't work here: `gh` account, Supabase MCP, `localhost`, pip](#tooling-defaults-that-dont-work-here-gh-account-supabase-mcp-localhost-pip) |
 
 ## Lessons
+
+### A write that changes no figure re-reads only what it changed: a whole `overview` per tap timed out
+- **What went wrong**: dismissing an insight on iOS reloaded the whole `overview` RPC (about 1 s
+  in production), the feed's `onChange` reloaded it again, and Realtime counted the `insights`
+  row as a money change, so ~0.8 s later it reloaded Overview, Wealth's Overview, Cash and every
+  opened account ledger as well. The card stayed until the reload returned, so it got tapped again.
+  A few dismissals stacked enough concurrent RPCs to pass the `authenticated` role's 8 s
+  `statement_timeout`; PostgREST answered `rpc/overview` with 500s (Sentry `HTTPClientError`,
+  postgres logs "canceling statement due to statement timeout").
+- **The rule**: a write re-reads only what it changed, and the screen updates at once from what it
+  sent. A dismissal re-reads the insights (`refreshInsights`), not the figures; Realtime on
+  `insights` alone refreshes only the insight cards and the feed. Look up 500s in the postgres
+  logs first: a timeout is load, not a bug in the function.
+- **Enforced by**: LedgerKit `InsightDismissLoadTests` (counts the `overview` and `net_worth` reads).
 
 ### A UIKit delegate's completion runs on the main thread: implement the completion-handler form, not the `async` one
 - **What went wrong**: `NotificationRouter` implemented `UNUserNotificationCenterDelegate` with the

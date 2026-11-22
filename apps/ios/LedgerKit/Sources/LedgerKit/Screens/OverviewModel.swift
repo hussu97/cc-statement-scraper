@@ -12,6 +12,10 @@ public final class OverviewModel {
         public let insights: [Insight]
         /// The empty-ledger checklist, shown instead of the hero; nil for a ledger with data.
         public let setup: SetupChecklist?
+
+        func withInsights(_ insights: [Insight]) -> Content {
+            Content(overview: overview, accounts: accounts, insights: insights, setup: setup)
+        }
     }
 
     public private(set) var state: LoadState<Content> = .idle
@@ -85,9 +89,25 @@ public final class OverviewModel {
         await load(profileCode: profileCode, month: requested.month)
     }
 
+    /// Owners only (RLS `insights_owner_dismiss`). The card leaves at once, then only the
+    /// insights are re-read: a dismissal changes no figure, and a whole `overview` per tap
+    /// (with Realtime adding more) piled up past the statement timeout and failed with a 500.
     public func dismiss(_ insight: Insight, profileCode: String) async {
+        state = state.mapValue { content in
+            content.withInsights(content.insights.filter { $0.insightCode != insight.insightCode })
+        }
         try? await api.dismissInsight(insightCode: insight.insightCode)
-        await load(profileCode: profileCode, month: month)
+        await refreshInsights(profileCode: profileCode)
+    }
+
+    /// Re-reads only the insights card, once opened for this ledger: a dismissal here or in the
+    /// feed, a Realtime change to `insights`. A failed read leaves the card as it is.
+    public func refreshInsights(profileCode: String) async {
+        guard gate.requested?.profileCode == profileCode, state.value != nil,
+              let rows = try? await api.insights(profileCode: profileCode),
+              gate.requested?.profileCode == profileCode   // not if the reader switched ledger meanwhile
+        else { return }
+        state = state.mapValue { $0.withInsights(rows.in(.spending)) }
     }
 
     /// Another ledger or sign-out: nothing from the old one stays on screen.

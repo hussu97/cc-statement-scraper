@@ -68,8 +68,12 @@ public final class LedgerScreens {
         self.live = live ?? LiveUpdates(api: api)
         // A budget written on the Budgets tab changes Insights' budgets card.
         budgets.onChange = { [insights] code in await insights.refresh(profileCode: code) }
-        // A dismissed insight leaves Overview's card; "This is fine" also dismisses its insight.
-        feed.onChange = { [overview] code in await overview.refresh(profileCode: code) }
+        // A dismissed insight leaves Overview's and Wealth's cards. Only the insights are re-read:
+        // a dismissal moves no figure, and reloading `overview` per tap timed out (Sentry 500s).
+        feed.onChange = { [overview, wealthOverview] code in
+            await overview.refreshInsights(profileCode: code)
+            await wealthOverview.refreshInsights(profileCode: code)
+        }
         // A balance or a new account changes net worth and the opened ledgers' balances.
         cash.onChange = { [wealthOverview, accountLedgers] code in
             await wealthOverview.refresh(profileCode: code)
@@ -105,8 +109,9 @@ public final class LedgerScreens {
             await activity.refresh(profileCode: code)
             await investments.refresh(profileCode: code)
         }
+        // "This is fine" dismisses the transaction's insight and nothing else (`dismiss_anomaly`).
         anomalies.onChange = { [overview, feed] code in
-            await overview.refresh(profileCode: code)
+            await overview.refreshInsights(profileCode: code)
             await feed.refresh(profileCode: code)
         }
     }
@@ -138,9 +143,12 @@ public final class LedgerScreens {
     }
 
     /// Refreshes the tabs that show any of `tables`, if they have been opened.
+    /// `insights` alone (a dismissal, the nightly check) re-reads only the insight cards and the
+    /// feed: no figure moves, and reloading every money screen per dismissal timed out.
     public func refresh(after tables: Set<String>) async {
         guard let code = activeProfile else { return }
-        let money = !tables.isDisjoint(with: ["transactions", "sms_messages", "insights"])
+        let money = !tables.isDisjoint(with: ["transactions", "sms_messages"])
+        let insightsOnly = !money && tables.contains("insights")
         let txns = tables.contains("transactions")
         let docs = tables.contains("documents")
         let reviews = !tables.isDisjoint(with: ["transactions", "sms_messages", "documents"])
@@ -150,7 +158,11 @@ public final class LedgerScreens {
         let india = india
         await withDiscardingTaskGroup { group in
             if money { group.addTask { await overview.refresh(profileCode: code) } }
-            if money { group.addTask { await feed.refresh(profileCode: code) } }
+            if money || insightsOnly { group.addTask { await feed.refresh(profileCode: code) } }
+            if insightsOnly {
+                group.addTask { await overview.refreshInsights(profileCode: code) }
+                group.addTask { await wealthOverview.refreshInsights(profileCode: code) }
+            }
             // Balances move with bank transactions and their SMS.
             if money { group.addTask { await cash.refresh(profileCode: code) } }
             if money { group.addTask { await wealthOverview.refresh(profileCode: code) } }

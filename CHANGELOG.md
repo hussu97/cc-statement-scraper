@@ -1,5 +1,11 @@
 # Changelog
 
+## Dismissing an insight no longer fails Overview — 2026-11-22
+
+### iOS
+
+- **fix** Dismissing an insight, on Overview, Wealth's Overview or Worth a look, could fail Overview with a 500 (`rpc/overview` hit the 8 s statement timeout). Each dismissal reloaded the whole `overview` RPC up to twice, and Realtime treated the `insights` change as a money change, reloading Overview, Wealth's Overview, Cash and the account ledgers too; the card stayed until then, so it was often tapped again and the reloads stacked up. A dismissed card now leaves at once and only the insights are re-read (`OverviewModel` / `WealthOverviewModel.refreshInsights`); Realtime on `insights` alone refreshes the insight cards and the feed; "This is fine" on Unusual spending re-reads Overview's insights, not its figures. Tests `InsightDismissLoadTests`.
+
 ## A re-parse applies parser fixes; SIB payments; FAB supplementary pages — 2026-11-21
 
 ### Backend (Supabase)

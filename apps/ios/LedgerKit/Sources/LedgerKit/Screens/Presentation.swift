@@ -22,6 +22,16 @@ public enum LoadState<Value: Sendable>: Sendable {
     func startLoading() -> LoadState { .loading(previous: value) }
     func fail(_ error: any Error) -> LoadState { .failed(Self.message(for: error), previous: value) }
 
+    /// The same state with its value (if any) changed: a load in flight or a failure stays one.
+    func mapValue(_ transform: (Value) -> Value) -> LoadState {
+        switch self {
+        case .idle: .idle
+        case .loading(let v): .loading(previous: v.map(transform))
+        case .loaded(let v): .loaded(transform(v))
+        case .failed(let m, let v): .failed(m, previous: v.map(transform))
+        }
+    }
+
     static func message(for error: any Error) -> String {
         if let api = error as? LedgerAPIError {
             if case .server(_, let code, _) = api, code?.hasPrefix("PGRST") == true, !api.isPermission {

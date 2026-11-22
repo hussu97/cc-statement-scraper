@@ -37,6 +37,11 @@ public final class WealthOverviewModel {
         public var historyNote: String { NetWorthHistory.note(series) }
         /// The cards that owe something or can't say; a paid-off card is left out of the list.
         public var owingCards: [NetWorthCard] { netWorth.cards.filter { ($0.outstandingAed ?? 1) != 0 } }
+
+        func withInsights(_ insights: [Insight]) -> Content {
+            Content(netWorth: netWorth, series: series, position: position, thisMonth: thisMonth,
+                    insights: insights, investments: investments)
+        }
     }
 
     /// How many months the chart asks for.
@@ -94,10 +99,24 @@ public final class WealthOverviewModel {
         await load(profileCode: profileCode)
     }
 
-    /// Owners only (RLS `insights_owner_dismiss`); the card re-reads the insights after.
+    /// Owners only (RLS `insights_owner_dismiss`). The card leaves at once, then only the
+    /// insights are re-read: a dismissal moves no balance, so net worth and the rest stay.
     public func dismiss(_ insight: Insight, profileCode: String) async {
+        state = state.mapValue { content in
+            content.withInsights(content.insights.filter { $0.insightCode != insight.insightCode })
+        }
         try? await api.dismissInsight(insightCode: insight.insightCode)
-        await refresh(profileCode: profileCode)
+        await refreshInsights(profileCode: profileCode)
+    }
+
+    /// Re-reads only the Wealth insights, once opened for this ledger: a dismissal here or in
+    /// the feed, a Realtime change to `insights`. A failed read leaves the card as it is.
+    public func refreshInsights(profileCode: String) async {
+        guard gate.requested == profileCode, state.value != nil,
+              let rows = try? await api.insights(profileCode: profileCode),
+              gate.requested == profileCode   // not if the reader switched ledger meanwhile
+        else { return }
+        state = state.mapValue { $0.withInsights(InsightFeed.sorted(rows.in(.wealth))) }
     }
 
     public func reset() {
