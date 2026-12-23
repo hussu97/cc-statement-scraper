@@ -239,6 +239,11 @@ timeout applies.
    keeps its code and user fields, and an old history statement left with no current line is
    superseded by the new one. An export whose cycles close on another day than
    `accounts.cycle_close_day` gets an ingest warning.
+   An export lists a purchase before it settles, and a later one can print it under other
+   wording. `private.absorb_reworded_history_lines` keeps that one transaction: two lines with
+   the same date, amount, currency, direction and card and close descriptions (similarity ≥ 0.6)
+   are one row when no document lists both and the later document has rows from before that day.
+   The latest document's wording stays current. Two rows with an SMS each are two purchases.
    **SMS statements.** SIB sends no statement document: its monthly statement-summary SMS
    (`msg_kind = 'statement_summary'`: outstanding amount, minimum due, due date) makes a
    header-only `kind = statement` row with `statements.sms_code` set and no `doc_code`

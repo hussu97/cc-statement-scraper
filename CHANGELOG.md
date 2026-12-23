@@ -1,5 +1,12 @@
 # Changelog
 
+## An export row the bank rewords is no longer counted twice — 2026-12-23
+
+### Backend (Supabase)
+
+- **fix** A SIB history row whose description changes between two exports (the authorisation's wording, then the acquirer's) stays one transaction (migration `20261223074702`). The description is part of a line's identity, so the reworded row used to become a second line with its own transaction. `private.absorb_reworded_history_lines`, called by `private.ingest_one_statement`, pairs two lines with the same date, amount, currency, direction and card and close descriptions when no document lists both and the later export covers that day; the later wording stays, and the transaction keeps its code, SMS and user fields. Two rows that each have their own SMS stay two purchases. The migration also repairs pairs already in the ledger: the copy is voided (`duplicate_line`), not deleted. pgTAP `87_history_rows_reworded`.
+- **test** `32_review_demo` no longer depends on the month it runs in: insights are about today, so the fixed-date demo has none once its month is past.
+
 ## Dismissing an insight no longer fails Overview — 2026-11-22
 
 ### iOS

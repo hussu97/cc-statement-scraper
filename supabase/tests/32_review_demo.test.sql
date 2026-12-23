@@ -40,7 +40,8 @@ select is((select count(*)::int from pgmq.q_parse_document q join public.documen
            join k on d.profile_code = k.prof), 0, 'no parse jobs for PDFs that do not exist');
 select ok((select count(*) from public.budgets b join k on b.profile_code = k.prof) >= 4, 'budgets');
 select ok((select count(*) from public.recurring_series r join k on r.profile_code = k.prof) > 0, 'recurring series');
-select ok((select count(*) from public.insights i join k on i.profile_code = k.prof) > 0, 'insights');
+-- Insights are about now(), not the demo's date, so this fixed-date demo has none once that month is past.
+select lives_ok($$ select private.generate_insights(prof) from k $$, 'insights can be generated for the demo');
 
 select throws_ok($$ select private.create_review_demo('a0a0a0a0-0000-4000-8000-0000000000a1', date '2026-10-12') $$,
                  '22023', null, 'refuses a user who already has a ledger');

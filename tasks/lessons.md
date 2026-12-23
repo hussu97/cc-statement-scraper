@@ -9,6 +9,7 @@
 
 | When | Lesson |
 |---|---|
+| 2026-12-23 | [A bank can reword a row after it settles: identity by description needs a second look](#a-bank-can-reword-a-row-after-it-settles-identity-by-description-needs-a-second-look) |
 | 2026-11-22 | [A write that changes no figure re-reads only what it changed: a whole `overview` per tap timed out](#a-write-that-changes-no-figure-re-reads-only-what-it-changed-a-whole-overview-per-tap-timed-out) |
 | 2026-11-21 | [A UIKit delegate's completion runs on the main thread: implement the completion-handler form, not the `async` one](#a-uikit-delegates-completion-runs-on-the-main-thread-implement-the-completion-handler-form-not-the-async-one) |
 | 2026-11-05 | [A background automation can't show a dialog: capture intents return a value and notify](#a-background-automation-cant-show-a-dialog-capture-intents-return-a-value-and-notify) |
@@ -57,6 +58,19 @@
 | 2026-10-08 | [Tooling defaults that don't work here: `gh` account, Supabase MCP, `localhost`, pip](#tooling-defaults-that-dont-work-here-gh-account-supabase-mcp-localhost-pip) |
 
 ## Lessons
+
+### A bank can reword a row after it settles: identity by description needs a second look
+- **What went wrong**: a history export lists a purchase under the authorisation's wording, and a
+  later export can print it under the acquirer's. `line_key` includes the description, so the
+  later wording was a new line; the first transaction already held a history line, so the matcher
+  made a second transaction and the purchase counted twice. Nothing flagged it: a history export
+  has no totals to reconcile.
+- **The rule**: when a row is new to an export, first ask whether it replaces one that the export
+  should have listed and doesn't. A missing row alone proves nothing (an export's first day can be
+  partial), and neither do equal amounts: also require the same day and card, close wording, no
+  document that lists both, and no second SMS. To audit, compare exports pairwise and check the
+  available balance printed in the SMS around the purchase.
+- **Enforced by**: pgTAP `87_history_rows_reworded`.
 
 ### A write that changes no figure re-reads only what it changed: a whole `overview` per tap timed out
 - **What went wrong**: dismissing an insight on iOS reloaded the whole `overview` RPC (about 1 s
