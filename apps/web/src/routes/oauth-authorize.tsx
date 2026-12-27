@@ -52,7 +52,7 @@ export function OAuthAuthorizePage() {
   };
   const leave = (answer: { code: string } | { error: "access_denied" }) => {
     setLeaving(true);
-    window.location.assign(answerUrl(req, window.location.origin, answer));
+    window.location.assign(answerUrl(req, MCP_URL, answer));
   };
   const chosen = d.ledgers.find((l) => l.profile_code === ledger) ?? d.ledgers[0];
   const mayChange = d.can_write && req.wantsWrite && chosen?.role === "owner";

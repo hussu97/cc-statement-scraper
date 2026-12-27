@@ -10,7 +10,7 @@
 
 ### Web
 
-- **feat** `/oauth/authorize` approves an AI app (ledger, allow changes, a sign-in from the last ten minutes), and Settings → AI apps lists connections, disconnects them and shows what they changed. The build writes `/.well-known/oauth-authorization-server`.
+- **feat** `/oauth/authorize` approves an AI app (ledger, allow changes, a sign-in from the last ten minutes), and Settings → AI apps lists connections, disconnects them and shows what they changed.
 
 ### Docs
 

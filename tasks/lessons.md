@@ -9,6 +9,7 @@
 
 | When | Lesson |
 |---|---|
+| 2026-12-27 | [Vercel's bot rules refuse AI companies' servers: nothing they must fetch goes on the web host](#vercels-bot-rules-refuse-ai-companies-servers-nothing-they-must-fetch-goes-on-the-web-host) |
 | 2026-12-23 | [A bank can reword a row after it settles: identity by description needs a second look](#a-bank-can-reword-a-row-after-it-settles-identity-by-description-needs-a-second-look) |
 | 2026-11-22 | [A write that changes no figure re-reads only what it changed: a whole `overview` per tap timed out](#a-write-that-changes-no-figure-re-reads-only-what-it-changed-a-whole-overview-per-tap-timed-out) |
 | 2026-11-21 | [A UIKit delegate's completion runs on the main thread: implement the completion-handler form, not the `async` one](#a-uikit-delegates-completion-runs-on-the-main-thread-implement-the-completion-handler-form-not-the-async-one) |
@@ -58,6 +59,15 @@
 | 2026-10-08 | [Tooling defaults that don't work here: `gh` account, Supabase MCP, `localhost`, pip](#tooling-defaults-that-dont-work-here-gh-account-supabase-mcp-localhost-pip) |
 
 ## Lessons
+
+### Vercel's bot rules refuse AI companies' servers: nothing they must fetch goes on the web host
+- **What went wrong**: the MCP server's OAuth metadata was first written into the web build. It passed
+  every local test and `curl`, but in production a request as `Claude-User` got 403 with
+  `x-vercel-mitigated: deny`: the project's firewall blocks AI user agents before `vercel.json` applies,
+  so Claude could never have connected.
+- **The rule**: what a machine must read (metadata, tokens, webhooks) is served by an Edge Function; the web
+  host serves people's browsers. After a deploy, ask as the real caller asks, user agent included.
+- **Enforced by**: `scripts/ci/web-smoke.sh` reads the MCP metadata as `Claude-User`.
 
 ### A bank can reword a row after it settles: identity by description needs a second look
 - **What went wrong**: a history export lists a purchase under the authorisation's wording, and a

@@ -227,7 +227,6 @@ approval), Vercel's Git integration + `web-smoke.yml`, and `ios-testflight.yml`.
 | `VITE_TESTFLIGHT_URL` | Optional public TestFlight link (`https://testflight.apple.com/join/…`). Shows *Get the Bank Ledger app (TestFlight)* in Settings → iPhone SMS; hidden when unset or not a TestFlight URL |
 | `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | Build-time only: uploads source maps when the token is set. `SENTRY_PROJECT` defaults to `credit-card-ledger-apps`. |
 | `LEDGER_APPLE_APP_IDS` | Build-time only (Vercel): `TEAMID.bundle.id`, comma-separated. The build writes `/.well-known/apple-app-site-association` (passkeys) from it; nothing is served when unset |
-| `LEDGER_WEB_ORIGIN` | Build-time only, optional: this app's production origin, the issuer in `/.well-known/oauth-authorization-server` (AI app connections, [docs/mcp.md](docs/mcp.md)). Vercel's production host when unset |
 
 ### Production identity (local only; the repository is public and names none of it)
 

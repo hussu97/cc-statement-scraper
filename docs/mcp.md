@@ -105,15 +105,16 @@ What an app reads goes to the company that makes it, under your account with the
 
 1. The app calls the address with no token and gets `401` naming
    `…/functions/v1/mcp/.well-known/oauth-protected-resource`.
-2. That names the web app as the issuer; its `/.well-known/oauth-authorization-server` (written by the
-   Vercel build, `apps/web/scripts/deploy-config.ts`) lists the endpoints.
+2. That names the same address as the issuer; `…/functions/v1/mcp/.well-known/openid-configuration` lists the
+   endpoints. (Discovery by appending the path is what MCP requires of clients for an issuer with a path.)
 3. The app registers itself and opens the web app's `/oauth/authorize`. You approve; `mcp_authorize` issues
    a code as you.
 4. The app exchanges the code at `/oauth/token` and calls the address with its token. `mcp_call` checks the
    token, runs one operation as you, masks the result and records it.
 
-The issuer must be the same string in both documents: the function uses the **first** origin in
-`ALLOWED_ORIGINS`, the build uses `LEDGER_WEB_ORIGIN`, else Vercel's production host.
+Everything an app's servers call is on the function. Only the approval page is on the web app, opened in
+your own browser: Vercel's bot rules refuse AI companies' servers there (403 to `Claude-User`), and should.
+Its address comes from the **first** origin in `ALLOWED_ORIGINS`; `scripts/ci/web-smoke.sh` checks it.
 
 | File | Role |
 |---|---|

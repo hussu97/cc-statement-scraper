@@ -73,19 +73,6 @@
       ]
     },
     {
-      "source": "/.well-known/oauth-authorization-server",
-      "headers": [
-        {
-          "key": "Content-Type",
-          "value": "application/json"
-        },
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=300"
-        }
-      ]
-    },
-    {
       "source": "/oauth/(.*)",
       "headers": [
         {

@@ -132,11 +132,20 @@ Deno.test("the door: nothing but an access token this server issued gets in", as
   assertEquals((await handler(new Request(BASE, { headers: good }))).status, 405);
 });
 
-Deno.test("metadata names the web app as the issuer and this function as the resource", async () => {
+Deno.test("metadata: this function is the resource and its own issuer; only the approval page is on the web app", async () => {
   const r = await handler(new Request(`${BASE}/.well-known/oauth-protected-resource`));
   const m = await r.json();
   assertEquals(m.resource, "https://ref.example.co/functions/v1/mcp");
-  assertEquals(m.authorization_servers, ["https://ledger.example.app"]);
+  assertEquals(m.authorization_servers, [m.resource]);
+  for (const doc of ["openid-configuration", "oauth-authorization-server"]) {
+    const as = await (await handler(new Request(`${BASE}/.well-known/${doc}`))).json();
+    assertEquals(as.issuer, m.resource);
+    assertEquals(as.authorization_endpoint, "https://ledger.example.app/oauth/authorize");
+    assertEquals(as.token_endpoint, "https://ref.example.co/functions/v1/mcp/oauth/token");
+    assertEquals(as.code_challenge_methods_supported, ["S256"]);
+    assertEquals(as.token_endpoint_auth_methods_supported, ["none"]);
+  }
+  assertEquals(await (await handler(new Request(`${BASE}/oauth/jwks`))).json(), { keys: [] });
   assertEquals(["/mcp", "/mcp/", "/functions/v1/mcp", "/mcp/oauth/token", "/mcpx"].map(route), [
     "/",
     "/",

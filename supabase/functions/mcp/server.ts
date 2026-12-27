@@ -1,7 +1,17 @@
 // Routing for the MCP function: which path is which, and who gets past the door.
 
 import { bearerToken } from "../_shared/auth.ts";
-import { isAccessToken, register, reply, resourceMetadata, resourceUrl, revoke, sha256Hex, token } from "./oauth.ts";
+import {
+  isAccessToken,
+  register,
+  reply,
+  resourceMetadata,
+  resourceUrl,
+  revoke,
+  serverMetadata,
+  sha256Hex,
+  token,
+} from "./oauth.ts";
 import { fail, handle, Unauthorized, VERSIONS } from "./protocol.ts";
 
 const MAX_BODY = 100_000;
@@ -22,10 +32,14 @@ export function route(pathname: string): string {
 
 export async function handler(req: Request): Promise<Response> {
   const path = route(new URL(req.url).pathname);
-  if (path === "/.well-known/oauth-protected-resource") {
-    return req.method === "GET"
-      ? reply(resourceMetadata())
-      : reply({ error: "method_not_allowed" }, 405, { allow: "GET" });
+  const document = {
+    "/.well-known/oauth-protected-resource": resourceMetadata,
+    "/.well-known/oauth-authorization-server": serverMetadata,
+    "/.well-known/openid-configuration": serverMetadata,
+    "/oauth/jwks": () => ({ keys: [] }),
+  }[path];
+  if (document) {
+    return req.method === "GET" ? reply(document()) : reply({ error: "method_not_allowed" }, 405, { allow: "GET" });
   }
   const oauth = { "/oauth/register": register, "/oauth/token": token, "/oauth/revoke": revoke }[path];
   if (oauth) {

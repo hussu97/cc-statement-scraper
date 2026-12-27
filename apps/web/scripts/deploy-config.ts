@@ -5,8 +5,6 @@
 //     enforces both, so the effective policy is this host only.
 //   - /.well-known/apple-app-site-association (passkeys' webcredentials) from
 //     LEDGER_APPLE_APP_IDS ("TEAMID.bundle.id", comma-separated). Not emitted when unset.
-//   - /.well-known/oauth-authorization-server (docs/mcp.md): how an AI app finds the sign-in page here
-//     and the token endpoint on the `mcp` function. Its issuer is this app's production origin.
 // The builders are pure and unit-tested (deploy-config.test.ts); the plugin only feeds them.
 import type { Plugin } from "vite";
 
@@ -45,44 +43,6 @@ export function appleAppSiteAssociation(appIds: string | undefined): string | nu
   return JSON.stringify({ webcredentials: { apps } }, null, 2) + "\n";
 }
 
-/** This app's production origin: LEDGER_WEB_ORIGIN, else the host Vercel gives every build. */
-export function webOrigin(env: Record<string, string | undefined>): string | null {
-  const raw = env.LEDGER_WEB_ORIGIN?.trim() || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : "");
-  if (!raw) return null;
-  try {
-    return new URL(raw).origin;
-  } catch {
-    return null;
-  }
-}
-
-/** OAuth authorization server metadata (RFC 8414) for the MCP server, or null when either address is unknown. */
-export function oauthMetadata(issuer: string | null, supabaseUrl: string | undefined): string | null {
-  if (!issuer || !supabaseUrl) return null;
-  const mcp = `${supabaseUrl.replace(/\/+$/, "")}/functions/v1/mcp`;
-  return (
-    JSON.stringify(
-      {
-        issuer,
-        authorization_endpoint: `${issuer}/oauth/authorize`,
-        token_endpoint: `${mcp}/oauth/token`,
-        registration_endpoint: `${mcp}/oauth/register`,
-        revocation_endpoint: `${mcp}/oauth/revoke`,
-        scopes_supported: ["ledger:read", "ledger:write"],
-        response_types_supported: ["code"],
-        response_modes_supported: ["query"],
-        grant_types_supported: ["authorization_code", "refresh_token"],
-        token_endpoint_auth_methods_supported: ["none"],
-        revocation_endpoint_auth_methods_supported: ["none"],
-        code_challenge_methods_supported: ["S256"],
-        authorization_response_iss_parameter_supported: true,
-      },
-      null,
-      2,
-    ) + "\n"
-  );
-}
-
 export function deployConfig(env: Record<string, string | undefined> = process.env): Plugin {
   return {
     name: "ledger-deploy-config",
@@ -95,8 +55,6 @@ export function deployConfig(env: Record<string, string | undefined> = process.e
     generateBundle() {
       const aasa = appleAppSiteAssociation(env.LEDGER_APPLE_APP_IDS);
       if (aasa) this.emitFile({ type: "asset", fileName: ".well-known/apple-app-site-association", source: aasa });
-      const oauth = oauthMetadata(webOrigin(env), env.VITE_SUPABASE_URL);
-      if (oauth) this.emitFile({ type: "asset", fileName: ".well-known/oauth-authorization-server", source: oauth });
     },
   };
 }

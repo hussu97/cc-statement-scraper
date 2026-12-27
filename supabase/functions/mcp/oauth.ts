@@ -1,4 +1,4 @@
-// The MCP server's OAuth 2.1 half (docs/mcp.md): protected-resource metadata, client registration,
+// The MCP server's OAuth 2.1 half (docs/mcp.md): metadata, client registration,
 // the token endpoint and revocation. The consent page is the web app's /oauth/authorize, which
 // issues the code itself (public.mcp_authorize) as the signed-in person.
 //
@@ -20,8 +20,8 @@ export function resourceUrl(): string {
   return `${supabaseUrl().replace(/\/+$/, "")}/functions/v1/mcp`;
 }
 
-/** The web app's origin: the OAuth issuer, where /.well-known metadata and the consent page live. */
-export function issuer(): string {
+/** The web app's origin, where the approval page lives. */
+export function webOrigin(): string {
   const first = (Deno.env.get("ALLOWED_ORIGINS") ?? "").split(",").map((s) => s.trim()).find(Boolean);
   return (first ?? "http://127.0.0.1:5173").replace(/\/+$/, "");
 }
@@ -30,9 +30,38 @@ export function resourceMetadata(): Record<string, unknown> {
   return {
     resource: resourceUrl(),
     resource_name: "Bank Ledger",
-    authorization_servers: [issuer()],
+    authorization_servers: [resourceUrl()],
     scopes_supported: SCOPES,
     bearer_methods_supported: ["header"],
+  };
+}
+
+/**
+ * This function is its own issuer. Clients find this at `<issuer>/.well-known/openid-configuration`, the
+ * address MCP requires them to try for an issuer with a path. It is not on the web app's host because
+ * Vercel's bot rules refuse AI companies' servers there (403 to `Claude-User`); only the person's own
+ * browser goes to the web app. No OpenID Connect is offered: the last three fields are what that
+ * document's schema demands, and there are no signing keys.
+ */
+export function serverMetadata(): Record<string, unknown> {
+  const mcp = resourceUrl();
+  return {
+    issuer: mcp,
+    authorization_endpoint: `${webOrigin()}/oauth/authorize`,
+    token_endpoint: `${mcp}/oauth/token`,
+    registration_endpoint: `${mcp}/oauth/register`,
+    revocation_endpoint: `${mcp}/oauth/revoke`,
+    scopes_supported: SCOPES,
+    response_types_supported: ["code"],
+    response_modes_supported: ["query"],
+    grant_types_supported: ["authorization_code", "refresh_token"],
+    token_endpoint_auth_methods_supported: ["none"],
+    revocation_endpoint_auth_methods_supported: ["none"],
+    code_challenge_methods_supported: ["S256"],
+    authorization_response_iss_parameter_supported: true,
+    jwks_uri: `${mcp}/oauth/jwks`,
+    subject_types_supported: ["public"],
+    id_token_signing_alg_values_supported: ["RS256"],
   };
 }
 
