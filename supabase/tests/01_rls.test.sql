@@ -66,8 +66,8 @@ reset role;
 
 select is((select count(*)::int from public.categories where profile_code = (select v from ids where k = 'pa')), 34,
           'create_profile seeds 34 default categories');
-select is((select count(*)::int from public.category_rules where profile_code = (select v from ids where k = 'pa')), 251,
-          'create_profile seeds 251 default rules');
+select is((select count(*)::int from public.category_rules where profile_code = (select v from ids where k = 'pa')), 250,
+          'create_profile seeds 250 default rules');
 
 -- Data for bob's profile, written by the system.
 insert into public.accounts (profile_code, bank_code) select v, 'FAB' from ids where k = 'pb';

@@ -115,7 +115,6 @@ insert into private.seed_rules (category_name, pattern) values
   ('Shopping', 'AMAZON.AE'),
   ('Shopping', 'HOME CENTRE'),
   ('Shopping', 'DECATHLON'),
-  ('Shopping', 'VAPE'),
   ('Shopping', 'DODO FLOWERS'),
   ('Shopping', 'UNIQLO'),
   ('Shopping', 'AL TAQDEER'),
