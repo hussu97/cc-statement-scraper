@@ -125,7 +125,8 @@ What an app reads goes to the company that makes it, under your account with the
    `…/functions/v1/mcp/.well-known/oauth-protected-resource`.
 2. That names the same address as the issuer; `…/functions/v1/mcp/.well-known/openid-configuration` lists the
    endpoints. (Discovery by appending the path is what MCP requires of clients for an issuer with a path.)
-3. The app registers itself and opens the web app's `/oauth/authorize`. You approve; `mcp_authorize` issues
+3. The app registers itself and opens `…/functions/v1/mcp/oauth/authorize`, which forwards the browser to the web
+   app's `/oauth/authorize`. (Every endpoint is on one domain because Muse refuses a server that splits them.) You approve; `mcp_authorize` issues
    a code as you.
 4. The app exchanges the code at `/oauth/token` and calls the address with its token. `mcp_call` checks the
    token, runs one operation as you, masks the result and records it.

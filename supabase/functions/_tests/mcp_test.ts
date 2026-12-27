@@ -141,12 +141,24 @@ Deno.test("metadata: this function is the resource and its own issuer; only the 
   for (const doc of ["openid-configuration", "oauth-authorization-server"]) {
     const as = await (await handler(new Request(`${BASE}/.well-known/${doc}`))).json();
     assertEquals(as.issuer, m.resource);
-    assertEquals(as.authorization_endpoint, "https://ledger.example.app/oauth/authorize");
+    // One domain for every endpoint: Muse refuses a sign-in that starts anywhere else.
+    for (const k of Object.keys(as).filter((k) => k.endsWith("_endpoint"))) {
+      assert(as[k].startsWith(`${m.resource}/oauth/`), k);
+    }
     assertEquals(as.token_endpoint, "https://ref.example.co/functions/v1/mcp/oauth/token");
     assertEquals(as.code_challenge_methods_supported, ["S256"]);
     assertEquals(as.token_endpoint_auth_methods_supported, ["none"]);
   }
   assertEquals(await (await handler(new Request(`${BASE}/oauth/jwks`))).json(), { keys: [] });
+  const go = await handler(
+    new Request(`${BASE}/oauth/authorize?state=a%2Fb&redirect_uri=https%3A%2F%2Fevil.example.com`),
+  );
+  assertEquals(go.status, 302);
+  assertEquals(
+    go.headers.get("location"),
+    "https://ledger.example.app/oauth/authorize?state=a%2Fb&redirect_uri=https%3A%2F%2Fevil.example.com",
+    "always the approval page, with the request untouched",
+  );
   assertEquals(["/mcp", "/mcp/", "/functions/v1/mcp", "/mcp/oauth/token", "/mcpx"].map(route), [
     "/",
     "/",

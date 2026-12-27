@@ -77,7 +77,7 @@
   so Claude could never have connected.
 - **The rule**: what a machine must read (metadata, tokens, webhooks) is served by an Edge Function; the web
   host serves people's browsers. After a deploy, ask as the real caller asks, user agent included.
-- **Enforced by**: `scripts/ci/web-smoke.sh` reads the MCP metadata as `Claude-User`.
+- **Enforced by**: `_tests/mcp_test.ts` (every OAuth endpoint is on the function's own domain).
 
 ### A bank can reword a row after it settles: identity by description needs a second look
 - **What went wrong**: a history export lists a purchase under the authorisation's wording, and a

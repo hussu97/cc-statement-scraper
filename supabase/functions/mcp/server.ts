@@ -2,6 +2,7 @@
 
 import { bearerToken } from "../_shared/auth.ts";
 import {
+  authorize,
   isAccessToken,
   readCapped,
   register,
@@ -41,6 +42,9 @@ export async function handler(req: Request): Promise<Response> {
   }[path];
   if (document) {
     return req.method === "GET" ? reply(document()) : reply({ error: "method_not_allowed" }, 405, { allow: "GET" });
+  }
+  if (path === "/oauth/authorize") {
+    return req.method === "GET" ? authorize(req) : reply({ error: "method_not_allowed" }, 405, { allow: "GET" });
   }
   const oauth = { "/oauth/register": register, "/oauth/token": token, "/oauth/revoke": revoke }[path];
   if (oauth) {

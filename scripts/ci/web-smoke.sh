@@ -97,10 +97,10 @@ else
 fi
 
 # AI app connections (docs/mcp.md): the mcp function must send people to approve on this host (the
-# first ALLOWED_ORIGINS entry). It is asked as Claude's servers ask, which this host's bot rules refuse.
+# first ALLOWED_ORIGINS entry).
 sb="$(grep -oE "$host_re" <<<"$meta" | head -1 || true)"
-approve="$(curl -sS --max-time 20 -A Claude-User "$sb/functions/v1/mcp/.well-known/openid-configuration" | sed -n 's/.*"authorization_endpoint":"\([^"]*\)".*/\1/p' || true)"
-[ "$approve" = "$BASE/oauth/authorize" ] && ok "the MCP server sends people here to approve" || bad "the MCP server does not name this host's /oauth/authorize (first ALLOWED_ORIGINS entry)"
+approve="$(curl -sS --max-time 20 -o /dev/null -w '%{redirect_url}' "$sb/functions/v1/mcp/oauth/authorize?state=x" || true)"
+[ "$approve" = "$BASE/oauth/authorize?state=x" ] && ok "the MCP server sends people here to approve" || bad "the MCP server does not name this host's /oauth/authorize (first ALLOWED_ORIGINS entry)"
 code="$(fetch /oauth/authorize authorize)"
 [ "$code" = 200 ] && grep -q '<title>Bank Ledger</title>' "$TMP/authorize.body" && ok "/oauth/authorize -> 200 HTML" || bad "/oauth/authorize returned $code"
 

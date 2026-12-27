@@ -47,7 +47,7 @@ export function serverMetadata(): Record<string, unknown> {
   const mcp = resourceUrl();
   return {
     issuer: mcp,
-    authorization_endpoint: `${webOrigin()}/oauth/authorize`,
+    authorization_endpoint: `${mcp}/oauth/authorize`,
     token_endpoint: `${mcp}/oauth/token`,
     registration_endpoint: `${mcp}/oauth/register`,
     revocation_endpoint: `${mcp}/oauth/revoke`,
@@ -63,6 +63,22 @@ export function serverMetadata(): Record<string, unknown> {
     subject_types_supported: ["public"],
     id_token_signing_alg_values_supported: ["RS256"],
   };
+}
+
+/**
+ * Sends the person's browser on to the approval page, request and all. Some apps (Muse) refuse a server whose
+ * sign-in starts on another domain than its tokens. The destination is fixed; the page and the database check
+ * the request, so nothing is decided here.
+ */
+export function authorize(req: Request): Response {
+  return new Response(null, {
+    status: 302,
+    headers: {
+      location: `${webOrigin()}/oauth/authorize${new URL(req.url).search}`,
+      "cache-control": "no-store",
+      "referrer-policy": "no-referrer",
+    },
+  });
 }
 
 const NO_STORE = {
