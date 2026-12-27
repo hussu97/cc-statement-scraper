@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appleAppSiteAssociation, supabaseCsp, supabaseOrigin } from "./deploy-config";
+import { appleAppSiteAssociation, oauthMetadata, supabaseCsp, supabaseOrigin, webOrigin } from "./deploy-config";
 
 describe("supabaseOrigin", () => {
   it("keeps only a hosted https origin", () => {
@@ -40,5 +40,28 @@ describe("appleAppSiteAssociation", () => {
 
   it("refuses an id that isn't TEAMID.bundle", () => {
     expect(() => appleAppSiteAssociation("com.example.app")).toThrow(/TEAMID/);
+  });
+});
+
+describe("oauthMetadata", () => {
+  it("names this app as the issuer and the mcp function's endpoints, PKCE S256 only", () => {
+    const issuer = webOrigin({ VERCEL_PROJECT_PRODUCTION_URL: "ledger.example.app" });
+    expect(issuer).toBe("https://ledger.example.app");
+    expect(webOrigin({ LEDGER_WEB_ORIGIN: "https://own.example.app/", VERCEL_PROJECT_PRODUCTION_URL: "x.example.app" })).toBe("https://own.example.app");
+    const m = JSON.parse(oauthMetadata(issuer, "https://example-ref.supabase.co/") ?? "") as Record<string, unknown>;
+    expect(m).toMatchObject({
+      issuer: "https://ledger.example.app",
+      authorization_endpoint: "https://ledger.example.app/oauth/authorize",
+      token_endpoint: "https://example-ref.supabase.co/functions/v1/mcp/oauth/token",
+      registration_endpoint: "https://example-ref.supabase.co/functions/v1/mcp/oauth/register",
+      code_challenge_methods_supported: ["S256"],
+      token_endpoint_auth_methods_supported: ["none"],
+    });
+  });
+
+  it("emits nothing without both addresses", () => {
+    expect(oauthMetadata(webOrigin({}), "https://example-ref.supabase.co")).toBeNull();
+    expect(oauthMetadata("https://ledger.example.app", undefined)).toBeNull();
+    expect(webOrigin({ LEDGER_WEB_ORIGIN: "not a url" })).toBeNull();
   });
 });

@@ -10,6 +10,7 @@ import { SecretsSection } from "@/components/settings/secrets-section";
 import { MembersTab } from "@/components/settings/members-tab";
 import { SmsGuideTab } from "@/components/settings/sms-guide-tab";
 import { AppearanceTab, LedgerTab } from "@/components/settings/ledger-tab";
+import { AppsTab } from "@/components/settings/apps-tab";
 import { AccountTab } from "@/components/settings/account-tab";
 
 export function SettingsPage() {
@@ -24,6 +25,7 @@ export function SettingsPage() {
           <TabsTrigger value="members">Members</TabsTrigger>
           <TabsTrigger value="sms">iPhone SMS</TabsTrigger>
           <TabsTrigger value="account">Account</TabsTrigger>
+          <TabsTrigger value="apps">AI apps</TabsTrigger>
           <TabsTrigger value="appearance">Appearance</TabsTrigger>
           <TabsTrigger value="ledger">Ledger</TabsTrigger>
         </TabsList>
@@ -41,6 +43,9 @@ export function SettingsPage() {
         </TabsContent>
         <TabsContent value="account">
           <AccountTab />
+        </TabsContent>
+        <TabsContent value="apps">
+          <AppsTab />
         </TabsContent>
         <TabsContent value="appearance">
           <AppearanceTab />

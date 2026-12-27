@@ -96,6 +96,19 @@ else
   grep -q immutable <<<"$cache" && ok "asset cached immutable" || bad "$asset cache-control is '$cache'"
 fi
 
+# AI app connections (docs/mcp.md): the metadata names this host as the issuer, and the mcp function
+# sends apps to that same issuer. Any difference and no app can connect.
+code="$(fetch /.well-known/oauth-authorization-server oauth)"
+issuer="$(sed -n 's/^ *"issuer": "\([^"]*\)".*/\1/p' "$TMP/oauth.body" | head -1)"
+[ "$code" = 200 ] && [ "$issuer" = "$BASE" ] && ok "OAuth metadata names this host" || bad "/.well-known/oauth-authorization-server returned $code and does not name this host as the issuer"
+resource="$(sed -n 's/^ *"token_endpoint": "\(.*\)\/oauth\/token".*/\1/p' "$TMP/oauth.body" | head -1)"
+if [[ "$resource" =~ ^https://[a-z0-9]{20}\.supabase\.co/functions/v1/mcp$ ]]; then
+  server="$(curl -sS --max-time 20 "$resource/.well-known/oauth-protected-resource" | sed -n 's/.*"authorization_servers":\["\([^"]*\)"\].*/\1/p' || true)"
+  [ "$server" = "$BASE" ] && ok "the MCP server sends apps here to sign in" || bad "the MCP server names a different issuer (first ALLOWED_ORIGINS entry)"
+else
+  bad "OAuth metadata has no token endpoint on the mcp function"
+fi
+
 code="$(fetch /robots.txt robots)"
 [ "$code" = 200 ] && grep -q '^Disallow: /$' "$TMP/robots.body" && ok "robots.txt disallows everything" || bad "robots.txt returned $code or does not disallow /"
 bot="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code} %{redirect_url}' -A 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' "$BASE/" || echo 000)"

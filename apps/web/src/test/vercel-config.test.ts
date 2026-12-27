@@ -86,6 +86,16 @@ describe("vercel.json", () => {
     expect(cspDirectives().get("object-src")).toEqual(["'none'"]);
   });
 
+  it("serves the MCP sign-in metadata as JSON, past the bot redirect, and never caches the approval page", () => {
+    const path = "/.well-known/oauth-authorization-server";
+    expect(headerFor(path, "Content-Type")).toBe("application/json");
+    expect(new RegExp(`^${config.redirects[0]!.source}$`).test(path)).toBe(false);
+    expect(new RegExp(`^${config.rewrites[0]!.source}$`).test(path)).toBe(false);
+    expect(new RegExp(`^${config.rewrites[0]!.source}$`).test("/oauth/authorize")).toBe(true);
+    expect(headerFor("/oauth/(.*)", "Cache-Control")).toBe("no-store");
+    expect(headerFor("/oauth/(.*)", "Referrer-Policy")).toBe("no-referrer");
+  });
+
   it("names no production host", () => {
     expect(raw).not.toMatch(/https?:\/\/[a-z0-9]{20}\.supabase\.co/);
     expect(raw).not.toMatch(/vercel\.app/);

@@ -5,6 +5,7 @@ import { parsePageSearch } from "@/lib/infinite";
 import { parseSignInSearch } from "@/lib/redirect";
 import { parseCashFlowSearch } from "@/lib/cash-flow";
 import { parseAccountSearch, parsePortfolioSearch } from "@/lib/wealth";
+import { openedWith, packRequest } from "@/lib/mcp";
 import { parseInvestmentsSearch } from "@/lib/investments";
 import { parseIndiaAccountSearch, parseIndiaSearch } from "@/lib/india";
 
@@ -34,6 +35,21 @@ const privacyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/privacy",
   component: lazyRouteComponent(() => import("@/routes/privacy"), "PrivacyPage"),
+});
+
+/**
+ * Approving an AI app (docs/mcp.md): outside the shell, it signs people in itself. The app's request
+ * is packed into `?r=` at once, from the address as it was opened, so nothing re-types its values.
+ */
+const oauthAuthorizeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/oauth/authorize",
+  validateSearch: (s: Record<string, unknown>): { r?: string } =>
+    typeof s.r === "string" && /^[A-Za-z0-9_-]{1,3000}$/.test(s.r) ? { r: s.r } : {},
+  beforeLoad: ({ search }) => {
+    if (!search.r && openedWith) throw redirect({ to: "/oauth/authorize", search: { r: packRequest(openedWith) }, replace: true });
+  },
+  component: lazyRouteComponent(() => import("@/routes/oauth-authorize"), "OAuthAuthorizePage"),
 });
 
 /**
@@ -233,6 +249,7 @@ const routeTree = rootRoute.addChildren([
   signInRoute,
   welcomeRoute,
   privacyRoute,
+  oauthAuthorizeRoute,
   appRoute.addChildren([overviewRoute, activityRoute, insightsRoute, categoryRoute, cashFlowRedirectRoute, wealthRoute, wealthAccountsRoute, wealthAccountRoute, wealthInvestmentsRoute, wealthPortfolioRoute, wealthHoldingRoute, wealthCashFlowRoute, indiaRoute, indiaKiteRoute, indiaCoinRoute, indiaKitePositionRoute, indiaCoinPositionRoute, budgetsRoute, cardsRoute, statementRoute, reviewRoute, rulesRoute, settingsRoute]),
 ]);
 

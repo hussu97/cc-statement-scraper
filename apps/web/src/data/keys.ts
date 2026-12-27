@@ -76,6 +76,7 @@ export const keys = {
   tokens: (p: string) => ["p", p, "tokens"] as const,
   secrets: (p: string) => ["p", p, "secrets"] as const,
   mailboxes: (p: string) => ["p", p, "mail"] as const,
+  mcp: ["mcp", "connections"] as const,
   sourceHealth: (p: string) => ["p", p, "health"] as const,
 };
 

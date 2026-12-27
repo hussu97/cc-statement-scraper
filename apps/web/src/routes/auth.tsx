@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearch } from "@tanstack/react-router";
 import { ArrowLeft, Fingerprint, Mail } from "lucide-react";
 import { CODE_MAX, CODE_MIN, cleanCode, sendEmailCode, signInErrorMessage, signInWithPasskey, useAuth, verifyEmailCode } from "@/data/auth";
@@ -17,23 +17,8 @@ import { memberProfiles, profileKeyFromName, useCreateProfile, useProfileContext
 import { errorMessage } from "@/data/api";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
-import { Splash, ThemeToggle } from "@/components/chrome";
-import { BrandLockup } from "@/components/brand/brand";
-
-function AuthFrame({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
-  return (
-    <div className="flex min-h-dvh flex-col bg-bg">
-      <div className="flex items-center justify-between gap-3 px-gutter pt-[max(1rem,env(safe-area-inset-top))] pb-4 md:px-gutter-lg">
-        <BrandLockup />
-        <ThemeToggle />
-      </div>
-      <main className="flex flex-1 items-start justify-center px-gutter pt-[8vh] pb-16">
-        <div className="w-full max-w-[400px] animate-rise">{children}</div>
-      </main>
-      {footer}
-    </div>
-  );
-}
+import { Splash } from "@/components/chrome";
+import { AuthFrame } from "@/components/auth-frame";
 
 type Step = "email" | "code" | "offer";
 
