@@ -1,13 +1,14 @@
 // The MCP server's code half (docs/mcp.md): the door, the tool list against the database's and the
 // apps', argument checks, and the second layer of masking. The database half is pgTAP 88_mcp.
 
-import { assert, assertEquals, assertMatch } from "jsr:@std/assert@1.0.13";
+import { assert, assertEquals, assertMatch, assertRejects } from "jsr:@std/assert@1.0.13";
 import { carriesAccountNumber, maskJson, maskText } from "../mcp/mask.ts";
 import { handler, route } from "../mcp/server.ts";
 import { extraProblem, fit, instructions } from "../mcp/protocol.ts";
 import { pkceChallenge } from "../mcp/oauth.ts";
 import { jsonSchema, problem, type Schema, TOOL_BY_NAME, TOOLS } from "../mcp/tools.ts";
 import { scrubString } from "../_shared/sentry.ts";
+import { HttpError } from "../_shared/http.ts";
 
 Deno.env.set("SUPABASE_URL", "https://ref.example.co");
 Deno.env.set("ALLOWED_ORIGINS", "https://ledger.example.app, https://other.example.app");
@@ -85,7 +86,7 @@ Deno.test("every RPC and table the apps use is a tool or is left out for a reaso
 
 Deno.test("no operation reads credentials, message text or files", () => {
   const def = newestDefinition("mcp_operation");
-  const sql = def.slice(0, def.indexOf("$fn$;"));
+  const sql = def.slice(0, def.indexOf("$fn$;")).replace(/^\s*--.*$/gm, "");
   assert(sql.length > 10_000);
   const never =
     /\b(service_tokens|vault|\w*secret\w*|token_hash|storage\w*|first6|account_number|iban|sync_state|auth\.\w+|execute|holder_name|raw|private\.\w+)\b/;
@@ -128,7 +129,7 @@ Deno.test("the door: nothing but an access token this server issued gets in", as
   assertEquals((await post({ ...good, origin: "https://evil.example.com" })).status, 403);
   assertEquals((await post({ ...good, "mcp-protocol-version": "1999-01-01" })).status, 400);
   assertEquals((await post(good, "{")).status, 400);
-  assertEquals((await post(good, `"${"x".repeat(100_001)}"`)).status, 413);
+  await assertRejects(() => post(good, `"${"x".repeat(100_001)}"`), HttpError, "too large");
   assertEquals((await handler(new Request(BASE, { headers: good }))).status, 405);
 });
 
@@ -160,15 +161,16 @@ Deno.test("the OAuth endpoints refuse malformed requests before touching the dat
     handler(new Request(`${BASE}/oauth/token`, { method: "POST", headers: { "content-type": type }, body }));
   const error = async (r: Promise<Response>) => (await (await r).json()).error;
   const code = "blmc_" + "a".repeat(64);
-  assertEquals(await error(form("grant_type=password")), "unsupported_grant_type");
+  const client = `client_id=mcl_${"a".repeat(26)}`;
+  assertEquals(await error(form(`grant_type=password&${client}`)), "unsupported_grant_type");
   assertEquals(await error(form("{}", "application/json")), "invalid_request");
   assertEquals(
-    await error(form(`grant_type=authorization_code&code=${code}`)),
+    await error(form(`grant_type=authorization_code&code=${code}&${client}`)),
     "invalid_request",
     "PKCE is not optional",
   );
   assertEquals(
-    await error(form(`grant_type=authorization_code&code=x&code_verifier=${"v".repeat(43)}`)),
+    await error(form(`grant_type=authorization_code&${client}&code=x&code_verifier=${"v".repeat(43)}`)),
     "invalid_grant",
   );
   assertEquals(
@@ -177,6 +179,8 @@ Deno.test("the OAuth endpoints refuse malformed requests before touching the dat
     "repeated parameters",
   );
   assertEquals(await error(form("grant_type=refresh_token&resource=https://evil.example.com")), "invalid_target");
+  assertEquals(await error(form("grant_type=refresh_token&client_id=%00")), "invalid_client");
+  assertEquals(await error(form(`grant_type=authorization_code&${client}&redirect_uri=%00`)), "invalid_grant");
   const reg = (b: unknown) =>
     handler(new Request(`${BASE}/oauth/register`, { method: "POST", body: JSON.stringify(b) }));
   assertEquals(await error(reg({})), "invalid_redirect_uri");
@@ -185,11 +189,28 @@ Deno.test("the OAuth endpoints refuse malformed requests before touching the dat
     await error(reg({ redirect_uris: ["http://localhost/cb"], token_endpoint_auth_method: "client_secret_post" })),
     "invalid_client_metadata",
   );
+  assertEquals(
+    await error(reg({ redirect_uris: ["http://localhost/cb"], client_name: "a\0" })),
+    "invalid_client_metadata",
+  );
   // RFC 7636 appendix B
   assertEquals(
     await pkceChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
     "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
   );
+});
+
+Deno.test("an oversized body is refused before it is read", async () => {
+  let sent = 0;
+  const endless = new ReadableStream<Uint8Array>({
+    pull(c) {
+      sent += 65_536;
+      c.enqueue(new Uint8Array(65_536));
+    },
+  });
+  const req = new Request(`${BASE}/oauth/register`, { method: "POST", body: endless });
+  await assertRejects(async () => await handler(req), HttpError, "too large");
+  assert(sent < 1_000_000, `read ${sent} bytes`);
 });
 
 Deno.test("arguments are checked against the schema", () => {
@@ -202,10 +223,21 @@ Deno.test("arguments are checked against the schema", () => {
   assertMatch(p("get_transaction", {})!, /required/);
   assertMatch(p("get_transaction", { txn_code: "txn_1' or 1=1" })!, /format/);
   assertMatch(p("get_transaction", { txn_code: `txn_${"a".repeat(26)}\n` })!, /format/);
-  assertMatch(p("create_bank_account", { bank_code: "FAB", kind: "current", last_digits: "310001774411" })!, /format/);
+  assertMatch(p("add_tracked_account", { bank_code: "FAB", kind: "current", last_digits: "310001774411" })!, /format/);
   assertMatch(p("delete_budget", { budget_code: `bud_${"a".repeat(26)}` })!, /confirm is required/);
   assertEquals(p("update_transaction", { txn_code: `txn_${"a".repeat(26)}`, notes: null }), null);
   assertMatch(p("update_rule", { rule_code: `rul_${"a".repeat(26)}`, pattern: null })!, /null/);
+  assertMatch(p("update_transaction", { txn_code: `txn_${"a".repeat(26)}`, notes: "a\0" })!, /unusable/);
+  for (const filter of [{ q: "" }, { q: " , " }, { from: "0001-01-01" }, { from: "2020-01-01", to: "2026-12-31" }]) {
+    assertMatch(
+      extraProblem("bulk_update_transactions", { patch: { exclude_from_spend: true }, filter })!,
+      /whole ledger/,
+    );
+  }
+  assertEquals(
+    extraProblem("bulk_update_transactions", { patch: { exclude_from_spend: true }, filter: { q: "taxi" } }),
+    null,
+  );
   assertMatch(extraProblem("resolve_review", { action: { dismiss: false } })!, /exactly one/);
   assertMatch(extraProblem("resolve_review", { action: { dismiss: true, create_new: true } })!, /exactly one/);
   assertMatch(
@@ -260,6 +292,9 @@ Deno.test("masking matches the database's", () => {
 Deno.test("a whole card number or IBAN is refused on the way in; codes, dates and amounts are not", () => {
   assert(carriesAccountNumber({ a: ["note 4242 4242 4242 4242"] })); // the well-known test card
   assert(carriesAccountNumber("AE070339000310001774411"));
+  for (const sep of ["\t", "\n", "   ", ",", "|", "\u2009", "\u200b", " - "]) {
+    assert(carriesAccountNumber(["4242", "4242", "4242", "4242"].join(sep)), JSON.stringify(sep));
+  }
   for (
     const fine of ["2026-10-04", "1250.50", "txn_01mavk7bnfgnbef123456789sh", "order 1234567890123"]
   ) {
@@ -282,4 +317,13 @@ Deno.test("long answers are cut to size, tokens never reach Sentry, and the note
   };
   assertMatch(instructions(s), /read only/);
   assertMatch(instructions({ ...s, can_write: true }), /wait for a yes/);
+  assertMatch(instructions(s), /not a bank/);
+});
+
+// Some assistants take the app's full name for a bank connector and refuse to connect (CLAUDE.md §15.5).
+Deno.test("nothing an AI app reads calls this Bank Ledger", () => {
+  for (const f of [...files("supabase/functions/mcp/", /\.ts$/), "docs/mcp.md"]) {
+    const text = read(f).replace(/^\s*\/\/.*$/gm, "");
+    assertEquals(/bank[\s_-]?ledger/i.exec(text)?.[0], undefined, f);
+  }
 });

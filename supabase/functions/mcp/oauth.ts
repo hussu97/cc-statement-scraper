@@ -29,7 +29,7 @@ export function webOrigin(): string {
 export function resourceMetadata(): Record<string, unknown> {
   return {
     resource: resourceUrl(),
-    resource_name: "Bank Ledger",
+    resource_name: "Ledger",
     authorization_servers: [resourceUrl()],
     scopes_supported: SCOPES,
     bearer_methods_supported: ["header"],
@@ -104,17 +104,26 @@ export const isAccessToken = (t: string) => ACCESS_RE.test(t);
 
 const MAX_BODY = 20_000;
 
-async function body(req: Request): Promise<string> {
-  const text = await req.text();
-  if (text.length > MAX_BODY) throw new HttpError(413, "PAYLOAD_TOO_LARGE", "request body too large");
-  return text;
+/** The body as text, giving up as soon as it passes `max` bytes instead of holding all of it. */
+export async function readCapped(req: Request, max = MAX_BODY): Promise<string> {
+  const tooLarge = () => new HttpError(413, "PAYLOAD_TOO_LARGE", "request body too large");
+  if (Number(req.headers.get("content-length") ?? 0) > max) throw tooLarge();
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  for await (const chunk of req.body ?? []) {
+    size += chunk.byteLength;
+    if (size > max) throw tooLarge();
+    text += decoder.decode(chunk, { stream: true });
+  }
+  return text + decoder.decode();
 }
 
 /** RFC 7591. Open, as MCP needs, but the database only takes the redirect addresses on its list. */
 export async function register(req: Request): Promise<Response> {
   let b: Record<string, unknown>;
   try {
-    b = JSON.parse(await body(req));
+    b = JSON.parse(await readCapped(req));
     if (!b || typeof b !== "object" || Array.isArray(b)) throw new Error();
   } catch (e) {
     if (e instanceof HttpError) throw e;
@@ -133,15 +142,22 @@ export async function register(req: Request): Promise<Response> {
       "Only public clients (token_endpoint_auth_method none) with PKCE are supported.",
     );
   }
+  const name = typeof b.client_name === "string" ? b.client_name.slice(0, 200) : "";
+  if ([name, ...uris].some((x) => x.includes("\0"))) {
+    return refuse("invalid_client_metadata", "That contains an unusable character.");
+  }
   const r = await rpc<Record<string, string>>("mcp_register_client", {
-    p_client_name: typeof b.client_name === "string" ? b.client_name.slice(0, 200) : "",
+    p_client_name: name,
     p_redirect_uris: uris,
   });
   if (r.error === "temporarily_unavailable") {
     return refuse(r.error, "Too many apps registered just now. Try again later.", 429);
   }
   if (r.error) {
-    return refuse(r.error, "Bank Ledger only connects to Claude, ChatGPT and programs on your own computer.");
+    // Which app was turned away, so it can be added on purpose (private.mcp_redirect_allowed). Hosts only.
+    const hosts = uris.map((u: string) => URL.canParse(u) ? new URL(u).host.slice(0, 100) : "unreadable");
+    console.warn(`mcp: refused to register an app that answers at ${JSON.stringify(hosts)}`);
+    return refuse(r.error, "That app's address is not on the list this server connects to.");
   }
   return reply({
     client_id: r.client_id,
@@ -157,7 +173,7 @@ export async function register(req: Request): Promise<Response> {
 /** RFC 6749 §3.2: parameters must not repeat, so a proxy and this server can't read two values. */
 async function form(req: Request): Promise<URLSearchParams | null> {
   if (!/^application\/x-www-form-urlencoded\b/i.test(req.headers.get("content-type") ?? "")) return null;
-  const p = new URLSearchParams(await body(req));
+  const p = new URLSearchParams(await readCapped(req));
   return new Set(p.keys()).size === [...p.keys()].length ? p : null;
 }
 
@@ -173,6 +189,11 @@ export async function token(req: Request): Promise<Response> {
   const access = newToken(ACCESS_PREFIX);
   const refresh = newToken(REFRESH_PREFIX);
   const clientId = p.get("client_id") ?? "";
+  const redirectUri = p.get("redirect_uri") ?? "";
+  if (!/^mcl_[0-9a-z]{26}$/.test(clientId)) return refuse("invalid_client", "Register first.", 401);
+  if (redirectUri.length > 300 || redirectUri.includes("\0")) {
+    return refuse("invalid_grant", "The redirect_uri does not match.");
+  }
   let r: { error?: string; expires_in?: number; can_write?: boolean };
 
   if (p.get("grant_type") === "authorization_code") {
@@ -185,7 +206,7 @@ export async function token(req: Request): Promise<Response> {
     r = await rpc("mcp_exchange_code", {
       p_code_hash: await sha256Hex(code),
       p_client_id: clientId,
-      p_redirect_uri: p.get("redirect_uri") ?? "",
+      p_redirect_uri: redirectUri,
       p_code_challenge: await pkceChallenge(verifier),
       p_resource: resourceUrl(),
       p_access_hash: await sha256Hex(access),

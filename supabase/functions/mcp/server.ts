@@ -3,6 +3,7 @@
 import { bearerToken } from "../_shared/auth.ts";
 import {
   isAccessToken,
+  readCapped,
   register,
   reply,
   resourceMetadata,
@@ -20,7 +21,7 @@ const BROWSER_ORIGINS =
 
 function challenge(invalid: boolean): Response {
   const meta = `resource_metadata="${resourceUrl()}/.well-known/oauth-protected-resource"`;
-  return reply(fail(null, -32001, "Unauthorized: connect Bank Ledger from your AI app's connector settings"), 401, {
+  return reply(fail(null, -32001, "Unauthorized: connect Ledger from your AI app's connector settings"), 401, {
     "www-authenticate": `Bearer ${invalid ? 'error="invalid_token", ' : ""}${meta}, scope="ledger:read ledger:write"`,
   });
 }
@@ -61,8 +62,7 @@ export async function handler(req: Request): Promise<Response> {
     return reply(fail(null, -32000, `Unsupported MCP-Protocol-Version. Use one of ${VERSIONS.join(", ")}`), 400);
   }
 
-  const text = await req.text();
-  if (text.length > MAX_BODY) return reply(fail(null, -32600, "Request too large"), 413);
+  const text = await readCapped(req, MAX_BODY);
   let message;
   try {
     message = JSON.parse(text);

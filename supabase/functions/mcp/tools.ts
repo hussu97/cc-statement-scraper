@@ -105,7 +105,7 @@ const SPEND_FILTERS = {
   bank_codes: list({ type: "string", pattern: "^[A-Z0-9_]{2,20}$" }, "Only these banks, e.g. FAB"),
   card_codes: list(CARD, "Only these cards"),
   instruments: list({ type: "string", enum: ["credit_card", "debit_card"] }, "Credit or debit cards only"),
-  q: str("Words in the description or merchant", { maxLength: 80 }),
+  q: str("Words in the description or merchant, no digits", { maxLength: 80 }),
 };
 const TXN_FILTER = obj(
   {
@@ -116,7 +116,7 @@ const TXN_FILTER = obj(
     category: str("Category code, or none for uncategorised", { pattern: "^(cat_[0-9a-z]{26}|none)$" }),
     status: pick("Status", ["pending", "posted", "void", "orphaned"]),
     source: pick("Where it was seen", ["sms", "statement", "both"]),
-    q: str("Words in the description or merchant", { maxLength: 80 }),
+    q: str("Words in the description or merchant, no digits", { maxLength: 80 }),
     scope: pick("spending = what the Activity screen shows", ["spending"]),
   },
   [],
@@ -300,7 +300,7 @@ const READS: Def[] = [
     { account_code: ACCOUNT, ...RANGE },
     ["account_code", "from", "to"],
   ],
-  ["get_bank_balance_history", "Bank balance over time", "A bank account's balance per day (at most 400 days).", {
+  ["get_account_balance_history", "Account balance over time", "A bank account's balance per day (at most 400 days).", {
     account_code: ACCOUNT,
     ...RANGE,
   }, ["account_code", "from", "to"]],
@@ -346,14 +346,14 @@ const READS: Def[] = [
   ["list_rules", "Category rules", "The rules that categorise transactions, in the order they apply."],
   ["preview_rule", "Try a rule", "How many past transactions a rule would match and change. Saves nothing.", {
     match_type: MATCH,
-    pattern: str("Text to look for"),
+    pattern: str("Text to look for, no digits"),
     category_code: CATEGORY,
     conditions: CONDITIONS,
     priority: int("Lower runs first", 0, 100_000),
     rule_code: code("rul", "The rule being edited, if any"),
   }, ["match_type", "pattern", "category_code"]],
   ["search_merchants", "Find a merchant", "Merchants in this ledger by name.", {
-    q: str("Part of the name", { maxLength: 80 }),
+    q: str("Part of the name, no digits", { maxLength: 80 }),
     ...PAGE(200, 50),
   }],
   ["get_merchant", "One merchant", "Visits, average and six-month total for a merchant, and its category.", {
@@ -414,9 +414,9 @@ const WRITES: (Def | [...Def, "destructive"])[] = [
     wallet_name: orNull(str("Wallet name", { maxLength: 64 })),
   }, ["card_code", "wallet_name"]],
   [
-    "create_bank_account",
-    "Add a bank account",
-    "Add a current or savings account. Give only the last digits the bank prints, never the whole number.",
+    "add_tracked_account",
+    "Track another account",
+    "Start keeping records for a current or savings account the person already has. Opens nothing anywhere. Give only the last digits the bank prints, never the whole number.",
     {
       bank_code: str("Bank, from get_filter_options", { maxLength: 20 }),
       kind: pick("Kind", ["current", "savings"]),
@@ -427,9 +427,9 @@ const WRITES: (Def | [...Def, "destructive"])[] = [
     ["bank_code", "kind", "last_digits"],
   ],
   [
-    "record_bank_balance",
-    "Record a bank balance",
-    "Record what the bank shows as a bank account's balance now or at a time.",
+    "record_account_balance",
+    "Record a balance",
+    "Write down an account's balance now or at a time.",
     {
       account_code: ACCOUNT,
       balance: money("Balance"),
@@ -437,17 +437,23 @@ const WRITES: (Def | [...Def, "destructive"])[] = [
     },
     ["account_code", "balance"],
   ],
-  ["add_account_entry", "Add a bank movement", "Add a deposit or withdrawal the bank didn't report.", {
-    account_code: ACCOUNT,
-    direction: pick("credit = in, debit = out", ["credit", "debit"]),
-    amount: money("Amount"),
-    entry_date: day("Date, today or earlier"),
-    description: str("What it was", { maxLength: 80 }),
-  }, ["account_code", "direction", "amount", "entry_date"]],
+  [
+    "add_account_entry",
+    "Add a missing entry",
+    "Write down a deposit or withdrawal that is missing from an account's records. Moves nothing.",
+    {
+      account_code: ACCOUNT,
+      direction: pick("credit = in, debit = out", ["credit", "debit"]),
+      amount: money("Amount"),
+      entry_date: day("Date, today or earlier"),
+      description: str("What it was", { maxLength: 80 }),
+    },
+    ["account_code", "direction", "amount", "entry_date"],
+  ],
   [
     "remove_account_entry",
-    "Remove a bank movement",
-    "Remove a movement that was added by hand.",
+    "Remove an added entry",
+    "Remove an entry that was added by hand.",
     { entry_code: code("aen", "Entry code") },
     ["entry_code"],
     "destructive",
@@ -474,7 +480,7 @@ const WRITES: (Def | [...Def, "destructive"])[] = [
       name: str("Name", { maxLength: 80 }),
       category_code: CATEGORY,
       match_type: MATCH,
-      pattern: str("Text to look for", { minLength: 1 }),
+      pattern: str("Text to look for, no digits", { minLength: 1 }),
       priority: int("Lower runs first, 100 unless given", 0, 100_000),
       conditions: CONDITIONS,
       active: bool("On unless false"),
@@ -486,7 +492,7 @@ const WRITES: (Def | [...Def, "destructive"])[] = [
     name: orNull(str("Name", { maxLength: 80 })),
     category_code: CATEGORY,
     match_type: MATCH,
-    pattern: str("Text to look for", { minLength: 1 }),
+    pattern: str("Text to look for, no digits", { minLength: 1 }),
     priority: int("Lower runs first", 0, 100_000),
     conditions: CONDITIONS,
     active: bool("On or off"),
@@ -670,7 +676,7 @@ const WRITES: (Def | [...Def, "destructive"])[] = [
   [
     "decide_sms_format",
     "Accept a message format",
-    "Accept or reject the format proposed for an unreadable bank message.",
+    "Accept or reject the format proposed for an unreadable bank message. Its wording is not shown here: the person should look at it under Review in the app first.",
     {
       template_code: str("Template code, from list_reviews", { pattern: "^[a-z]{2,4}_[0-9a-z]{26}$" }),
       accept: bool("Accept or reject"),
@@ -731,6 +737,7 @@ export function problem(s: Schema, v: unknown, at = "arguments"): string | null 
   switch (s.type) {
     case "string":
       if (typeof v !== "string") return `${at} must be a string`;
+      if (v.includes("\0")) return `${at} contains an unusable character`;
       if (s.enum && !s.enum.includes(v)) return `${at} must be one of: ${s.enum.join(", ")}`;
       if (v.length < (s.minLength ?? 0)) return `${at} can't be empty`;
       if (v.length > (s.maxLength ?? 200)) return `${at} is longer than ${s.maxLength ?? 200} characters`;

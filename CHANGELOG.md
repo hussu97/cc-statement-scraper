@@ -1,5 +1,20 @@
 # Changelog
 
+## MCP: fixes from a security review — 2026-12-27
+
+### Backend (Supabase)
+
+- **fix** An AI app could work out a masked account number by searching for it one digit at a time. `list_transactions` now searches the masked text; searches and rules that match the stored text take no digits (`private.mcp_search_problem`, migration `20261227150000`).
+- **fix** Masking covers numbers broken up by any separators, 10-digit accounts in groups, plain 8-digit numbers, lower-case IBANs, Devanagari digits, long JSON numbers and keys, and no longer damages dates and amounts next to each other. A proposed SMS format no longer shows the wording of the message it came from.
+- **fix** A bulk change with a blank search or a wide-open date is refused; an empty document list means none, not all; a format decision needs an answer; an idempotency key is compared on the exact arguments; lapsed connections are cleaned up after a year.
+- **change** AI apps see the server as "Ledger", a personal spending tracker that is not a bank: some assistants took the full name for a bank connector and refused it. `create_bank_account`, `record_bank_balance` and `get_bank_balance_history`, which only keep records, are now `add_tracked_account`, `record_account_balance` and `get_account_balance_history`. The function's log names the host of an app it turns away.
+- **fix** The `mcp` function stops reading an oversized body at its limit, and answers a NUL character with a normal refusal instead of a 500.
+
+### Web
+
+- **fix** A link can no longer carry a session (`detectSessionInUrl` is off; sign-in is a code or a passkey). A crafted link could have signed the browser into someone else's account on the page that approves an AI app.
+- **fix** Approving an app keeps working through sign-in when its `state` is long, and a request with a repeated parameter is refused.
+
 ## Connect Claude or ChatGPT to a ledger (MCP) — 2026-12-27
 
 ### Backend (Supabase)

@@ -9,6 +9,7 @@
 
 | When | Lesson |
 |---|---|
+| 2026-12-27 | [Masking the answer is not enough: a search on the hidden text gives it back](#masking-the-answer-is-not-enough-a-search-on-the-hidden-text-gives-it-back) |
 | 2026-12-27 | [Vercel's bot rules refuse AI companies' servers: nothing they must fetch goes on the web host](#vercels-bot-rules-refuse-ai-companies-servers-nothing-they-must-fetch-goes-on-the-web-host) |
 | 2026-12-23 | [A bank can reword a row after it settles: identity by description needs a second look](#a-bank-can-reword-a-row-after-it-settles-identity-by-description-needs-a-second-look) |
 | 2026-11-22 | [A write that changes no figure re-reads only what it changed: a whole `overview` per tap timed out](#a-write-that-changes-no-figure-re-reads-only-what-it-changed-a-whole-overview-per-tap-timed-out) |
@@ -59,6 +60,15 @@
 | 2026-10-08 | [Tooling defaults that don't work here: `gh` account, Supabase MCP, `localhost`, pip](#tooling-defaults-that-dont-work-here-gh-account-supabase-mcp-localhost-pip) |
 
 ## Lessons
+
+### Masking the answer is not enough: a search on the hidden text gives it back
+- **What went wrong**: MCP results were masked, but searches still matched the stored text, so an app could
+  ask "does it contain …4", one digit more each time, and read a hidden account number off the counts in
+  about 40 calls. Every leak test passed, because each answer on its own was masked.
+- **The rule**: whatever is hidden in the output is hidden from every input that filters, matches or counts:
+  match the masked text, or refuse the characters that are masked. Give the same refusal whether or not it
+  would have matched. Have someone who didn't write a security feature try to break it.
+- **Enforced by**: pgTAP `88_mcp` ("a masked number can't be found by searching for it").
 
 ### Vercel's bot rules refuse AI companies' servers: nothing they must fetch goes on the web host
 - **What went wrong**: the MCP server's OAuth metadata was first written into the web build. It passed

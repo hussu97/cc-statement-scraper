@@ -174,7 +174,7 @@ select pg_temp.connect('alice', 'pa', true, 'w');
 select pg_temp.connect('viewer', 'pa', false, 'r');
 select pg_temp.connect('bob', 'pb', true, 'b');
 create function pg_temp.args(p_tool text) returns jsonb language sql as $$
-  select jsonb_build_object('from', (current_date - 60), 'to', current_date, 'account_code', case when p_tool in ('get_account_ledger','get_bank_balance_history') then pg_temp.v('acc') end,
+  select jsonb_build_object('from', (current_date - 60), 'to', current_date, 'account_code', case when p_tool in ('get_account_ledger','get_account_balance_history') then pg_temp.v('acc') end,
     'holding_code', pg_temp.v('hld'), 'group_by', 'category', 'quote', 'gold_24k', 'isin', 'XS0000000000',
     'match_type', 'contains', 'pattern', 'A', 'category_code', case when p_tool = 'preview_rule' then (select category_code from public.categories where profile_code = pg_temp.v('pa') limit 1) end,
     'txn_code', pg_temp.v('txn'), 'days', jsonb_build_array(current_date),
@@ -197,23 +197,58 @@ select ok((select bool_and(c->>'last4' ~ '^•••• [0-9]{4}$') from reads, 
           'a card shows its last four digits');
 select ok((select out->'result'->'transaction'->>'notes' from reads where tool = 'get_transaction') = 'card •••• 5566', 'a card number in a note is masked');
 select is((select i->>'title' || ' / ' || (i->>'body') from reads, jsonb_array_elements(out->'result') i where tool = 'list_insights' and i->>'title' like 'Paid%'),
-          'Paid with •••• 5566 / Card •••• 5566, IBAN ••••, acct •••• 4411', 'and so are the ones in an insight');
+          'Paid with •••• 5566 / Card •••• 5566, IBAN •••• 4411, acct •••• 4411', 'and so are the ones in an insight');
 select ok((select (out->'result'->>'total')::int from reads where tool = 'list_transactions') > 0, 'transactions are listed');
 
 -- ── masking, on its own ─────────────────────────────────────────────────────
 select is(private.mcp_mask_text(t), w, 'mask: ' || t) from (values
   ('9200112233445566', '•••• 5566'), ('pay 9200-1122-3344-5566 now', 'pay •••• 5566 now'), ('920011223344556', '•••• 4556'),
   ('920011******5566', '•••• 5566'), ('9200 11** **** 5566', '•••• 5566'), ('9200XXXXXXXX5566', '•••• 5566'),
-  ('AE070339000310001774411', '•••• 4411'), ('AE07 0339 0003 1000 1774 411', '••••'), ('acct 310001774', 'acct •••• 1774'),
+  ('AE070339000310001774411', '•••• 4411'), ('AE07 0339 0003 1000 1774 411', '•••• 4411'), ('ae07 0339 0003 1000 1774 411 to Alice', '•••• 4411 to Alice'), ('CZ9200000000310001774411', '•••• 4411'), ('acct 310001774', 'acct •••• 1774'),
   ('2026-10-04', '2026-10-04'), ('2026-10-04T10:11:12.123456+00:00', '2026-10-04T10:11:12.123456+00:00'), ('1234567890.12', '1234567890.12'),
   ('stmt_9200_1122_3344_5566.pdf', 'stmt_•••• 5566.pdf'), ('9200/1122/3344/5566', '•••• 5566'), ('9200  1122  3344  5566', '•••• 5566'),
   ('9200–1122–3344–5566', '•••• 5566'), ('9200 1122 3344 5566', '•••• 5566'), ('9200 1122 3344 5566', '•••• 5566'), ('9200.1122.3344.5566', '•••• 5566'), ('9200 1122 XXXX 5566', '•••• 5566'),
-  ('٩٢٠٠١١٢٢٣٣٤٤٥٥٦٦', '•••• 5566'), ('９２００１１２２３３４４５５６６', '•••• 5566'), ('9200112233445566.00', '•••• 5566.00'), ('920011223344556.00', '•••• 4556.00'),
-  ('AC3100017744', 'AC•••• 7744'), ('a/c 3100 0177 4411', 'a/c •••• 4411'), ('+971 50 000 1234', '+•••• 1234'), ('2026-10-04 10:15', '2026-10-04 10:15'), ('SIZE 10 XXL', 'SIZE 10 XXL'), ('txn_01mavk7bnfgnbef123456789sh', 'txn_01mavk7bnfgnbef123456789sh'),
+  ('٩٢٠٠١١٢٢٣٣٤٤٥٥٦٦', '•••• 5566'), ('９２００１１２２３３４４５５６６', '•••• 5566'), ('920011223344.5566', '•••• 5566'), ('1234567.89', '1234567.89'),
+  ('AC3100017744', 'AC•••• 7744'), ('9200   1122   3344   5566', '•••• 5566'), ('9200,1122,3344,5566', '•••• 5566'), ('9200|1122|3344|5566', '•••• 5566'),
+  ('9200 - 1122 - 3344 - 5566', '•••• 5566'), ('(9200)(1122)(3344)(5566)', '(•••• 5566)'), ('9200 1122 3344 556', '•••• 4556'), ('3100 0177 44', '•••• 7744'), ('310-001-7744', '•••• 7744'),
+  ('31000177', '•••• 0177'), ('20261004', '20261004'), ('920011------5566', '•••• 5566'), ('9200 11.. .... 5566', '•••• 5566'), ('card 920011 ending 5566', 'card •••• ending 5566'),
+  ('९२००११२२३३४४५५६६', '•••• 5566'), ('2026-10-04 1250.50', '2026-10-04 1250.50'), ('1250.50 1300.25 1400.00', '1250.50 1300.25 1400.00'), ('AED 1,234,567.89 on 04/10/2026', 'AED 1,234,567.89 on 04/10/2026'), ('a/c 3100 0177 4411', 'a/c •••• 4411'), ('+971 50 000 1234', '+•••• 1234'), ('2026-10-04 10:15', '2026-10-04 10:15'), ('SIZE 10 XXL', 'SIZE 10 XXL'), ('txn_01mavk7bnfgnbef123456789sh', 'txn_01mavk7bnfgnbef123456789sh'),
   ('CAREEM 12345 DUBAI', 'CAREEM 12345 DUBAI')) x(t, w);
+select is(private.mcp_mask('{"n": 9200112233445566, "9200112233445566": 1, "count": 1234, "amount": 1234567890.12}'),
+          '{"n": "•••• 5566", "•••• 5566": 1, "count": 1234, "amount": 1234567890.12}'::jsonb, 'long whole numbers and keys are masked, amounts and counts are not');
+select is(private.mcp_mask(jsonb_build_object('t', E'9200\t1122\n3344\u200b5566')), '{"t": "•••• 5566"}'::jsonb, 'whatever separates the groups');
 select is(private.mcp_mask('{"isin": "XS0000000000", "q": "XS0000000000"}'), '{"isin": "XS0000000000", "q": "XS•••• 0000"}'::jsonb, 'an ISIN stays whole where it is the ISIN');
 select is(private.mcp_mask('{"iban": "AE070339000310001774411", "password": "p", "FAB_PDF_PASSWORD": "p", "ADCB_CID": "1", "card_last4s": ["9201"], "color_token": "c", "n": [{"refresh_token": "x", "ok": 1}], "sms_code": "s", "body": "b"}'),
           '{"iban": "•••• 4411", "card_last4s": ["•••• 9201"], "color_token": "c", "n": [{"ok": 1}], "sms_code": "s"}'::jsonb, 'credentials are dropped, identifiers masked, at any depth');
+
+-- ── a masked number can't be found by searching for it ─────────────────────
+update public.transactions set notes = null, description = 'TRANSFER TO 310001774411' where txn_code = pg_temp.v('txn');
+select pg_temp.connect('viewer', 'pa', false, 'r');
+select is(pg_temp.call('r', 'list_transactions', '{"q": "TRANSFER TO 3"}')->'result'->>'total', '0', 'a hidden digit does not match');
+select is(pg_temp.call('r', 'list_transactions', '{"q": "٣١٠"}')->'result'->>'total', '0', 'in any script');
+select is(pg_temp.call('r', 'list_transactions', '{"q": "TRANSFER TO •••• 4411"}')->'result'->>'total', '1', 'what is shown does');
+select is(pg_temp.call('r', 'list_transactions', '{"q": "transfer to"}')->'result'->>'total', '1', 'and so do words');
+select is((select count(*)::int from (values ('get_transactions_summary', '{"filter": {"q": "TO 3"}}'), ('get_day_totals', '{"days": ["2026-10-01"], "filter": {"q": "3"}}'),
+             ('get_spend_series', '{"from": "2026-10-01", "to": "2026-10-02", "q": "TO 3"}'), ('get_spend_breakdown', '{"from": "2026-10-01", "to": "2026-10-02", "group_by": "bank", "q": "TO 3"}'),
+             ('search_merchants', '{"q": "TO 3"}'), ('preview_rule', '{"match_type": "regex", "pattern": "TO [0-4]", "category_code": "x"}'), ('preview_rule', '{"match_type": "contains", "pattern": "TO ٣", "category_code": "x"}')) x(tool, a)
+           where pg_temp.call('r', x.tool, x.a::jsonb)->>'error' = 'INVALID'), 7, 'the searches that match stored text take no digits');
+select is(pg_temp.call('w', 'create_rule', jsonb_build_object('match_type', 'contains', 'pattern', 'TO 3', 'category_code', (select category_code from public.categories where profile_code = pg_temp.v('pa') limit 1)))->>'error',
+          'INVALID', 'nor does a rule, which would show by what it changed');
+select is(pg_temp.call('w', 'save_holding', '{"name": "x", "kind": "plan", "currency": "USD", "link_pattern": "TO 3"}')->>'error', 'INVALID', 'nor a link pattern');
+
+update public.holdings set link_pattern = 'PLAN 77' where holding_code = pg_temp.v('hld');
+select ok(pg_temp.call('w', 'save_holding', jsonb_build_object('holding_code', pg_temp.v('hld'), 'name', 'Plan B', 'kind', 'plan', 'currency', 'USD')) ? 'result', 'editing a holding here');
+select is((select name || '/' || link_pattern from public.holdings where holding_code = pg_temp.v('hld')), 'Plan B/PLAN 77', 'keeps a link pattern the app can''t send back');
+
+-- ── a proposed format is a message with the values cut out ──────────────────
+insert into public.sms_templates (bank_code, name, sender_pattern, body_pattern, field_groups, msg_kind, active, source, examples)
+values ('ADCB', 't88', 'ADCBAlert', 'CANARYSMSBODY an odd message ([0-9]+)', '{"amount": 1}', 'purchase', false, 'llm', '[{"sender": "ADCBAlert", "body": "CANARYSMSBODY an odd message 12", "fields": {}}]');
+update public.match_reviews set candidates = (select jsonb_build_array(jsonb_build_object('template_code', template_code)) from public.sms_templates where name = 't88')
+where profile_code = pg_temp.v('pa') and reason = 'unparsed_sms' and status = 'open';
+select ok(pg_temp.call('r', 'list_reviews')::text ~ '"name": "t88"', 'a review shows that a format is proposed');
+select ok(pg_temp.call('r', 'list_reviews')::text !~ 'CANARY', 'but not the wording it was made from');
+select is(pg_temp.call('w', 'decide_sms_format', (select jsonb_build_object('template_code', template_code) from public.sms_templates where name = 't88'))->>'error', 'INVALID', 'no answer is not a rejection');
+select is((select count(*)::int from public.sms_templates where name = 't88'), 1, 'and deletes nothing');
 
 -- ── one ledger per connection ───────────────────────────────────────────────
 select is(pg_temp.call('b', 'get_transaction', jsonb_build_object('txn_code', pg_temp.v('txn')))->>'error', 'NOT_FOUND', 'another ledger''s transaction is not found');
@@ -263,8 +298,8 @@ select is((select count(*)::int from public.audit_events where profile_code = pg
 select pg_temp.set('cat', pg_temp.call('w', 'create_category', '{"name": "T88", "kind": "spend"}')->'result'->>'category_code');
 select ok(pg_temp.v('cat') like 'cat_%', 'a category is created');
 select is(pg_temp.call('w', 'update_category', jsonb_build_object('category_code', pg_temp.v('cat'), 'archived', true))->'result'->>'archived', 'true', 'and archived');
-select pg_temp.set('rule', pg_temp.call('w', 'create_rule', jsonb_build_object('category_code', pg_temp.v('cat'), 'match_type', 'contains', 'pattern', 'T88 SHOP'))->'result'->>'rule_code');
-select is(pg_temp.call('w', 'update_rule', jsonb_build_object('rule_code', pg_temp.v('rule'), 'active', false))->'result'->>'pattern', 'T88 SHOP', 'a rule is created and changed');
+select pg_temp.set('rule', pg_temp.call('w', 'create_rule', jsonb_build_object('category_code', pg_temp.v('cat'), 'match_type', 'contains', 'pattern', 'TEST SHOP'))->'result'->>'rule_code');
+select is(pg_temp.call('w', 'update_rule', jsonb_build_object('rule_code', pg_temp.v('rule'), 'active', false))->'result'->>'pattern', 'TEST SHOP', 'a rule is created and changed');
 select is(pg_temp.call('w', 'delete_rule', jsonb_build_object('rule_code', pg_temp.v('rule')))->'result'->>'done', 'true', 'and deleted');
 select is(pg_temp.call('w', 'delete_rule', jsonb_build_object('rule_code', pg_temp.v('rule')))->>'error', 'NOT_FOUND', 'once');
 select pg_temp.set('bud', pg_temp.call('w', 'create_budget', '{"amount_aed": "900.00", "effective_from": "2026-10-01"}', 'budget-key-1')->'result'->>'budget_code');
@@ -273,7 +308,7 @@ select is(pg_temp.call('w', 'create_budget', '{"amount_aed": "901.00", "effectiv
 select is(pg_temp.call('w', 'update_budget', jsonb_build_object('budget_code', pg_temp.v('bud'), 'amount_aed', '950.00'))->'result'->>'amount_aed', '950.00', 'a budget is changed');
 select is(pg_temp.call('w', 'delete_budget', jsonb_build_object('budget_code', pg_temp.v('bud')))->'result'->>'done', 'true', 'and deleted');
 select is(pg_temp.call('w', 'create_budget', '{"amount_aed": "-5", "effective_from": "2026-10-01"}')->>'error', 'INVALID', 'a bad amount is refused in plain words');
-select is(pg_temp.call('w', 'record_bank_balance', jsonb_build_object('account_code', pg_temp.v('acc'), 'balance', '1500.00'))->'result'->>'done', 'true', 'a balance is recorded');
+select is(pg_temp.call('w', 'record_account_balance', jsonb_build_object('account_code', pg_temp.v('acc'), 'balance', '1500.00'))->'result'->>'done', 'true', 'a balance is recorded');
 select pg_temp.set('entry', pg_temp.call('w', 'add_account_entry', jsonb_build_object('account_code', pg_temp.v('acc'), 'direction', 'credit', 'amount', '20.00', 'entry_date', current_date))->'result'->>'result');
 select is(pg_temp.call('w', 'remove_account_entry', jsonb_build_object('entry_code', pg_temp.v('entry')))->'result'->>'done', 'true', 'an entry is added and removed');
 select is(pg_temp.call('w', 'update_account', jsonb_build_object('account_code', pg_temp.v('acc'), 'nickname', 'Daily'))->'result'->>'nickname', 'Daily', 'an account is renamed');
@@ -283,6 +318,15 @@ select is(pg_temp.call('w', 'bulk_update_transactions', jsonb_build_object('txn_
 select is(pg_temp.call('w', 'rename_ledger', '{"name": "Home"}')->'result'->>'name', 'Home', 'the ledger is renamed');
 select is((select count(*)::int from private.mcp_calls c join private.mcp_connections n using (connection_code)
            where n.user_id = pg_temp.v('alice')::uuid and c.is_write and c.args::text ~ '9200112233445566'), 0, 'recorded arguments are masked');
+
+-- ── no argument means nothing, not everything ───────────────────────────────
+select is(pg_temp.call('w', 'retry_documents', '{"doc_codes": []}')->'result'->>'result', '0', 'an empty list reads no document again');
+select is(pg_temp.call('w', 'retry_documents', '{}')->'result'->>'result', '0', 'nor does a missing one');
+select is((select count(*)::int from (values ('{}'), ('{"q": " "}'), ('{"q": ","}'), ('{"from": "0001-01-01"}'), ('{"from": "2020-01-01", "to": "2026-12-31"}'), ('{"scope": "spending"}')) x(f)
+           where pg_temp.call('w', 'bulk_update_transactions', jsonb_build_object('patch', '{"exclude_from_spend": true}'::jsonb, 'filter', x.f::jsonb))->>'error' = 'INVALID'), 6, 'a bulk change can''t mean the whole ledger');
+select ok(pg_temp.call('w', 'bulk_update_transactions', '{"patch": {"exclude_from_spend": true}, "filter": {"q": "no such shop"}}') ? 'result', 'and a narrow one runs');
+select pg_temp.call('w', 'rename_ledger', '{"name": "Fund 111111114411"}', 'mask-key-1');
+select is(pg_temp.call('w', 'rename_ledger', '{"name": "Fund 222222224411"}', 'mask-key-1')->>'error', 'IDEMPOTENCY_KEY_REUSED', 'two changes that mask alike are still two changes');
 
 -- ── refresh, replay, and what ends a connection ─────────────────────────────
 create function pg_temp.refresh(p_old text, p_new text) returns jsonb language sql as $$
@@ -343,7 +387,9 @@ select is(pg_temp.call('l', 'get_overview')->>'error', 'RATE_LIMITED', '120 call
 select is(current_setting('role'), 'none', 'the caller''s role is restored');
 select is(coalesce(current_setting('request.jwt.claims', true), ''), '', 'and its claims');
 select is(current_setting('transaction_read_only'), 'off', 'and the transaction can write again');
+update private.mcp_connections set expires_at = now() - interval '2 years' where access_hash = pg_temp.h('at-l');
 select lives_ok($$ select private.mcp_cleanup() $$, 'the nightly cleanup runs');
+select is((select count(*)::int from private.mcp_connections where access_hash = pg_temp.h('at-l')), 0, 'and clears connections that lapsed long ago');
 
 select * from finish();
 rollback;
