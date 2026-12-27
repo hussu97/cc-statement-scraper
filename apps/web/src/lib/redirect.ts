@@ -6,7 +6,7 @@
 // a router could decode into one. Anything else is ignored, never "fixed".
 
 const BASE = "https://ledger.invalid";
-const MAX_LENGTH = 2048;
+const MAX_LENGTH = 8192; // an AI app's packed request (lib/mcp.ts) is the longest
 
 /** The path to return to after sign-in, or undefined when `raw` isn't a safe one. */
 export function safeRedirect(raw: unknown): string | undefined {

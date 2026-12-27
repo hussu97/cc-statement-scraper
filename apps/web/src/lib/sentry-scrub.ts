@@ -9,6 +9,7 @@ const SENSITIVE_KEY = /^(authorization|x-profile-key|apikey|cookie|set-cookie|pa
 
 const PATTERNS: [RegExp, string][] = [
   [/\bccs_[0-9a-f]{16,}\b/gi, "ccs_[Filtered]"], // service tokens
+  [/\bblm[acr]_[0-9a-f]{16,}\b/gi, "[Filtered]"], // AI app sign-in codes and tokens (docs/mcp.md)
   [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, "[jwt]"], // JWTs
   [/\b(Bearer)\s+[A-Za-z0-9._~+/=-]+/gi, "$1 [Filtered]"],
   [/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]"],

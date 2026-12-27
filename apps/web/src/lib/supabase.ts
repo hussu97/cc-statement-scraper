@@ -12,7 +12,9 @@ export const supabase = createClient<Database>(url ?? "http://127.0.0.1:54321", 
   auth: {
     persistSession: true,
     autoRefreshToken: true,
-    detectSessionInUrl: true,
+    // Sign-in is a code or a passkey, never a link: tokens in an address would let a crafted link swap
+    // the signed-in account, e.g. on the page that approves an AI app.
+    detectSessionInUrl: false,
     storageKey: "ledger.auth",
   },
 });

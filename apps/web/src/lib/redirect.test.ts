@@ -35,7 +35,7 @@ describe("safeRedirect (WEB-39)", () => {
     expect(safeRedirect(undefined)).toBeUndefined();
     expect(safeRedirect(42)).toBeUndefined();
     expect(safeRedirect(["/activity"])).toBeUndefined();
-    expect(safeRedirect(`/${"a".repeat(2048)}`)).toBeUndefined();
+    expect(safeRedirect(`/${"a".repeat(8192)}`)).toBeUndefined();
   });
 
   it("drops a redirect back to /signin, or to the plain home page", () => {

@@ -19,7 +19,9 @@ export interface AuthorizeRequest {
 /** The authorization request in a query string, or null when it is missing something or asks for another server. */
 export function parseAuthorizeRequest(query: string, resource: string): AuthorizeRequest | null {
   const p = new URLSearchParams(query);
-  const one = (k: string) => (p.getAll(k).length === 1 ? p.get(k) : null);
+  // A repeated parameter has two readings: refuse it (RFC 6749 §3.1).
+  if (new Set(p.keys()).size !== [...p.keys()].length) return null;
+  const one = (k: string) => p.get(k);
   const clientId = one("client_id") ?? "";
   const redirectUri = one("redirect_uri") ?? "";
   const codeChallenge = one("code_challenge") ?? "";
@@ -27,7 +29,7 @@ export function parseAuthorizeRequest(query: string, resource: string): Authoriz
   const state = p.has("state") ? one("state") : null;
   if (one("response_type") !== "code" || one("code_challenge_method") !== "S256") return null;
   if (!/^mcl_[0-9a-z]{26}$/.test(clientId) || !/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)) return null;
-  if (!redirectUri || redirectUri.length > 300 || wanted !== resource || (state?.length ?? 0) > 1000) return null;
+  if (!URL.canParse(redirectUri) || redirectUri.length > 300 || wanted !== resource || (state?.length ?? 0) > 1000) return null;
   const scope = one("scope");
   return { clientId, redirectUri, codeChallenge, state, wantsWrite: !scope || scope.split(" ").includes("ledger:write") };
 }

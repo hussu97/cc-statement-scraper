@@ -42,6 +42,11 @@ describe("parseAuthorizeRequest", () => {
 
   it("refuses a repeated parameter", () => {
     expect(parseAuthorizeRequest(`${q()}&redirect_uri=https://evil.example.com`, RESOURCE)).toBeNull();
+    expect(parseAuthorizeRequest(`${q({ scope: "ledger:read" })}&scope=ledger:read`, RESOURCE)).toBeNull();
+  });
+
+  it("refuses an address a browser can't open", () => {
+    expect(parseAuthorizeRequest(q({ redirect_uri: "http://localhost:99999/cb" }), RESOURCE)).toBeNull();
   });
 });
 
@@ -55,9 +60,9 @@ describe("the way back", () => {
   });
 
   it("survives sign-in as a safe redirect", () => {
-    const path = `/oauth/authorize?r=${packRequest(`?${q({ state: "s".repeat(200) })}`)}`;
+    const path = `/oauth/authorize?r=${packRequest(`?${q({ state: "=".repeat(1000) })}`)}`;
     expect(safeRedirect(path)).toBe(path);
-    expect(parseAuthorizeRequest(unpackRequest(path.split("r=")[1]), RESOURCE)?.state).toBe("s".repeat(200));
+    expect(parseAuthorizeRequest(unpackRequest(path.split("r=")[1]), RESOURCE)?.state).toBe("=".repeat(1000));
     expect(unpackRequest("%%%")).toBe("");
     expect(unpackRequest(undefined)).toBe("");
   });

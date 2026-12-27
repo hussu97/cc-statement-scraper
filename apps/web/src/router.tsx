@@ -45,7 +45,7 @@ const oauthAuthorizeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/oauth/authorize",
   validateSearch: (s: Record<string, unknown>): { r?: string } =>
-    typeof s.r === "string" && /^[A-Za-z0-9_-]{1,3000}$/.test(s.r) ? { r: s.r } : {},
+    typeof s.r === "string" && /^[A-Za-z0-9_-]{1,6000}$/.test(s.r) ? { r: s.r } : {},
   beforeLoad: ({ search }) => {
     if (!search.r && openedWith) throw redirect({ to: "/oauth/authorize", search: { r: packRequest(openedWith) }, replace: true });
   },
