@@ -87,6 +87,7 @@ The scraper architecture stays as it is (local-only Playwright). Every system-in
 
 After any feature, fix or notable change, update in the same commit:
 - **CHANGELOG.md**: entries under **Backend (Supabase)**, **Parser**, **Web**, **iOS**, **Scraper**, **Docs** as applicable.
+- **The MCP server and `docs/mcp.md`**: when anything the web or iOS app can do is added, changed or removed (§15.1).
 - **ARCHITECTURE.md**: when services, schemas, auth, queues or deployment change.
 - **PRODUCTION.md**: when env vars, secrets, Vault entries, cron jobs, functions or build/deploy steps change.
 - **README.md**: when setup, structure, commands, env vars, endpoints or screens change.
@@ -173,7 +174,13 @@ The repository is public (free CI minutes). Nothing in it, or in a commit messag
 
 ## 15. MCP server (`supabase/functions/mcp`) — detail in [`docs/mcp.md`](docs/mcp.md)
 
-1. **What the apps can do, an AI app can do, except credentials, access and files.** A new RPC or table in the web or iOS app gets a tool in the same change, or a line in `LEFT_OUT` (`_tests/mcp_test.ts`) saying why not.
+1. **The MCP server stays in sync with the apps, in the same change.** What the web and iOS apps can do, an AI app can do, except credentials, access and files. Whenever app functionality changes, change the MCP server with it:
+   - **Added** (screen, action, RPC, table): a tool for it, or a line in `LEFT_OUT` (`_tests/mcp_test.ts`) saying why not.
+   - **Changed** (a new field, filter, option or allowed value; different validation or meaning): the tool's statement, its arguments and description in `tools.ts`, and the mask if a result gains a key.
+   - **Removed or renamed**: the tool goes or is renamed too, with its `LEFT_OUT` line and tests.
+   - Then `docs/mcp.md` (what it can do) and CHANGELOG. Before saying done, name the tools you changed, or say why none needed it.
+
+   The test catches a new RPC or table on its own (CI and pre-push run it for app changes too). It can't see a changed field, option or meaning: check those by hand.
 2. **The database decides.** A tool is one fixed statement in `private.mcp_operation()` with bound arguments, filtered by `profile_code = $2`. No tool that takes SQL, a table name or a ledger.
 3. **Never reachable:** passwords, customer ids, tokens, mailbox secrets, raw SMS text, stored files, members, and whole card, account or IBAN numbers. A new result key that identifies one of these goes into `private.mcp_mask()`.
 4. **One person, one ledger.** New authorisation code reads `authz.*` / `private.assert_member`, which narrow to the connection. Never test `auth.uid()` alone for access to a ledger.

@@ -1,5 +1,12 @@
 # Changelog
 
+## The MCP server stays in sync with the apps — 2026-12-27
+
+### Docs
+
+- **docs** CLAUDE.md §15.1: a change to what the web or iOS app can do changes the MCP server in the same commit (added, changed, removed), and §8 lists it with the other docs.
+- **ci** The test that compares the apps with the MCP tools now also runs for changes to the web app, LedgerKit, migrations or `docs/mcp.md`; before, a change to an app alone skipped it.
+
 ## MCP: fixes from a security review — 2026-12-27
 
 ### Backend (Supabase)

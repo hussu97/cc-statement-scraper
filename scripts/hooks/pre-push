@@ -143,14 +143,18 @@ fi
 # area_of <path>: prints the areas a path belongs to (mirror of ci.yml `changes`).
 area_of() {
   case "$1" in
-    supabase/migrations/*) echo supabase; echo migrations ;;
+    supabase/migrations/*) echo supabase; echo migrations; echo edge ;;
     supabase/tests/*|supabase/seed.sql|packages/db-types/*|scripts/ci/check-migrations.sh) echo supabase ;;
     supabase/config.toml) echo supabase; echo edge ;;
     supabase/functions/*) echo edge ;;
     services/parser/*|docs/contracts/*) echo parser ;;
     packages/tokens/*) echo web; echo ios; echo iosapp ;;
+    # edge too: _tests/mcp_test.ts keeps the MCP server in sync with the apps (CLAUDE.md §15.1)
+    docs/mcp.md) echo edge ;;
+    apps/web/src/*) echo web; echo edge ;;
     apps/web/*|packages/*|package.json|pnpm-lock.yaml|pnpm-workspace.yaml) echo web ;;
     scraper/*) echo scraper ;;
+    apps/ios/LedgerKit/Sources/*) echo ios; echo iosapp; echo edge ;;
     apps/ios/LedgerKit/*) echo ios; echo iosapp ;;
     apps/ios/Ledger/*|apps/ios/ShareExtension/*|apps/ios/Ledger.xcodeproj/*|apps/ios/Config/*|apps/ios/project.yml) echo iosapp ;;
     .github/workflows/ci.yml) echo tooling; echo supabase; echo edge; echo parser; echo web; echo scraper ;;

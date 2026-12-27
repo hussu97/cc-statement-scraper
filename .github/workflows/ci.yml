@@ -80,6 +80,11 @@ jobs:
             edge:
               - 'supabase/functions/**'
               - 'supabase/config.toml'
+              # _tests/mcp_test.ts compares what the apps call with the MCP server's tools (CLAUDE.md §15.1)
+              - 'supabase/migrations/**'
+              - 'apps/web/src/**'
+              - 'apps/ios/LedgerKit/Sources/**'
+              - 'docs/mcp.md'
               - '.github/workflows/ci.yml'
             parser:
               - 'services/parser/**'
