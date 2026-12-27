@@ -186,10 +186,6 @@ Deno.test("the OAuth endpoints refuse malformed requests before touching the dat
   assertEquals(await error(reg({})), "invalid_redirect_uri");
   assertEquals(await error(reg([])), "invalid_client_metadata");
   assertEquals(
-    await error(reg({ redirect_uris: ["http://localhost/cb"], token_endpoint_auth_method: "client_secret_post" })),
-    "invalid_client_metadata",
-  );
-  assertEquals(
     await error(reg({ redirect_uris: ["http://localhost/cb"], client_name: "a\0" })),
     "invalid_client_metadata",
   );

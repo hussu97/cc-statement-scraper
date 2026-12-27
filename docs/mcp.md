@@ -1,7 +1,7 @@
 # The Ledger MCP server
 
 Ledger is a personal spending tracker: the records you keep of your own spending, budgets and savings. An
-AI app such as Claude or ChatGPT can read them, and change them if you allow that, **as you**. It is not a
+AI app such as Claude, ChatGPT or Muse can read them, and change them if you allow that, **as you**. It is not a
 bank and not a bank connection: it can't sign in to a bank, pay, or move money. It works through the
 [Model Context Protocol](https://modelcontextprotocol.io), from one address:
 
@@ -28,6 +28,14 @@ sign in in the browser.
 
 To approve you must have signed in within the last ten minutes; otherwise the page asks you to sign in
 again. Approve only a connection you just started yourself.
+
+**Muse.** Ask it in chat, giving it the address:
+
+> Create a custom connector called Ledger. MCP server URL: `<address>`. Authentication: OAuth 2.1 with PKCE
+> (S256), no client secret. Register yourself at the `registration_endpoint` in
+> `<address>/.well-known/openid-configuration`. Scopes: `ledger:read ledger:write`.
+
+It is a personal spending tracker, not a bank: if Muse hesitates, say so.
 
 **Another AI app.** Its callback address has to be added to `private.mcp_redirect_allowed` first; the
 function's log names the host of an app it turned away (`refused to register an app that answers at …`).
@@ -80,7 +88,7 @@ after you agree. An `idempotency_key` makes a retried change apply once.
   (RFC 8707), revocation (RFC 7009), issuer on the redirect (RFC 9207). Tokens are opaque random strings,
   not Supabase sessions: a stolen one opens nothing in REST, Auth, Storage or Realtime, and a Supabase
   session, scraper token or API key opens nothing here.
-- **Codes go only to Claude, ChatGPT or a program on your computer** (`private.mcp_redirect_allowed`).
+- **Codes go only to Claude, ChatGPT, Muse or a program on your computer** (`private.mcp_redirect_allowed`).
   Registration is open, as MCP needs, so a fixed list of addresses is what stops a look-alike app from
   collecting a code.
 - **Short and single use.** Codes last two minutes, access tokens an hour, refresh tokens 30 days and
@@ -136,6 +144,7 @@ Its address comes from the **first** origin in `ALLOWED_ORIGINS`; `scripts/ci/we
 | `supabase/migrations/20261227100000_mcp_connections.sql` | People, apps, codes, connections, ledger pinning, audit |
 | `supabase/migrations/20261227100100_mcp_operations.sql` | Masking, the operations, `mcp_call` |
 | `supabase/migrations/20261227150000_mcp_review_fixes.sql` | The current masking, searching and operations |
+| `supabase/migrations/20261227160000_mcp_allow_muse.sql` | The current list of apps that may connect |
 | `apps/web/src/routes/oauth-authorize.tsx` | The approval page |
 | `apps/web/src/components/settings/apps-tab.tsx` | Connected apps |
 

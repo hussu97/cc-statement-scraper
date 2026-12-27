@@ -102,6 +102,9 @@ select is(public.mcp_register_client('x', array['http://localhost@evil.example.c
 select is(public.mcp_register_client('x', array['javascript:alert(1)'])->>'error', 'invalid_redirect_uri', 'a script address is refused');
 select is(public.mcp_register_client('x', array[pg_temp.cb(), 'https://evil.example.com/cb'])->>'error', 'invalid_redirect_uri', 'one bad address refuses the lot');
 select ok(public.mcp_register_client('Claude Code', array['http://localhost:51234/callback']) ? 'client_id', 'a program on this computer may register');
+select ok(public.mcp_register_client('Muse', array['https://agent.meta.ai/api/hatch/oauth/callback']) ? 'client_id', 'Muse may register');
+select is(public.mcp_register_client('Muse', array['https://agent.meta.ai/api/hatch/oauth/callback/../x'])->>'error', 'invalid_redirect_uri', 'at that address only');
+select is(public.mcp_register_client('Muse', array['https://www.meta.ai/api/hatch/oauth/callback'])->>'error', 'invalid_redirect_uri', 'on that host only');
 select is(public.mcp_register_client('Claude', array[pg_temp.cb()])->>'client_id', pg_temp.v('client'), 'the same hosted app gets the same id');
 select ok(public.mcp_register_client('Claude Code', array['http://localhost:51234/callback'])->>'client_id' <> public.mcp_register_client('Claude Code', array['http://localhost:51234/callback'])->>'client_id', 'two computers do not share one');
 select ok(private.mcp_redirect_matches(array['http://localhost:51234/callback'], 'http://localhost:60000/callback'), 'the local port may change');

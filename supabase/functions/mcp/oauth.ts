@@ -136,12 +136,8 @@ export async function register(req: Request): Promise<Response> {
   ) {
     return refuse("invalid_redirect_uri", "Give one to five redirect_uris.");
   }
-  if (b.token_endpoint_auth_method !== undefined && b.token_endpoint_auth_method !== "none") {
-    return refuse(
-      "invalid_client_metadata",
-      "Only public clients (token_endpoint_auth_method none) with PKCE are supported.",
-    );
-  }
+  // Whatever way of authenticating it asks for, the answer below says `none`: there is no client secret
+  // here, and PKCE does that job (RFC 7591 §3.2.1 lets the server decide).
   const name = typeof b.client_name === "string" ? b.client_name.slice(0, 200) : "";
   if ([name, ...uris].some((x) => x.includes("\0"))) {
     return refuse("invalid_client_metadata", "That contains an unusable character.");

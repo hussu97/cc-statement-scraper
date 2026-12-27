@@ -85,7 +85,7 @@ export function PrivacyPage() {
                 data is not used for training.
               </li>
               <li>
-                <strong className="font-medium text-ink">AI apps you connect</strong> (Claude or ChatGPT, only if you approve one in Settings): receive what
+                <strong className="font-medium text-ink">AI apps you connect</strong> (Claude, ChatGPT or Muse, only if you approve one in Settings): receive what
                 they read from your ledger to answer you, under your own agreement with that company. They never receive passwords, message texts,
                 statement files or whole card and account numbers. You can disconnect them at any time.
               </li>

@@ -34,7 +34,7 @@ export function AppsTab() {
           }
         />
         <p className="-mt-1 px-5 text-[13px] text-muted">
-          Let Claude or ChatGPT answer questions about your ledger, and change it if you allow that. Add a custom connector with this address, then sign in here when it asks.
+          Let Claude, ChatGPT or Muse answer questions about your ledger, and change it if you allow that. Add a custom connector with this address, then sign in here when it asks.
         </p>
         <div className="flex items-center gap-2 px-5 py-3">
           <code className="min-w-0 flex-1 rounded-sm bg-surface-2 px-3 py-2 font-mono text-[12px] text-ink [overflow-wrap:anywhere]">{MCP_URL}</code>
