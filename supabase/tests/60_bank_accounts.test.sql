@@ -215,6 +215,8 @@ select set_eq(
     'private.generate_spending_insights', 'private.ingest_one_statement', 'private.recategorize',
     'public.budget_status', 'public.preview_rule', 'public.spend_breakdown', 'public.spend_series',
     'public.statement_cycles', 'public.statement_detail',
+    -- MCP (20261227100100): list_accounts shows every account; update_account only the caller's own ledger's
+    'private.mcp_operation',
     -- one-off tooling
     'private.legacy_parity_report', 'private.seed_review_demo'
   ],

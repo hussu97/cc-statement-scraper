@@ -1,0 +1,195 @@
+// The MCP server's OAuth 2.1 half (docs/mcp.md): protected-resource metadata, client registration,
+// the token endpoint and revocation. The consent page is the web app's /oauth/authorize, which
+// issues the code itself (public.mcp_authorize) as the signed-in person.
+//
+// Tokens are random and opaque; only their SHA-256 reaches the database, so nothing here or there
+// can print one after it has been handed over.
+
+import { serviceClient, supabaseUrl } from "../_shared/supabase.ts";
+import { HttpError, pgErrorToHttp } from "../_shared/http.ts";
+
+export const ACCESS_PREFIX = "blma_";
+export const REFRESH_PREFIX = "blmr_";
+const ACCESS_RE = /^blma_[0-9a-f]{64}$/;
+const REFRESH_RE = /^blmr_[0-9a-f]{64}$/;
+const CODE_RE = /^blmc_[0-9a-f]{64}$/;
+export const SCOPES = ["ledger:read", "ledger:write"];
+
+/** This server's public address: the OAuth resource, and what every token is bound to. */
+export function resourceUrl(): string {
+  return `${supabaseUrl().replace(/\/+$/, "")}/functions/v1/mcp`;
+}
+
+/** The web app's origin: the OAuth issuer, where /.well-known metadata and the consent page live. */
+export function issuer(): string {
+  const first = (Deno.env.get("ALLOWED_ORIGINS") ?? "").split(",").map((s) => s.trim()).find(Boolean);
+  return (first ?? "http://127.0.0.1:5173").replace(/\/+$/, "");
+}
+
+export function resourceMetadata(): Record<string, unknown> {
+  return {
+    resource: resourceUrl(),
+    resource_name: "Bank Ledger",
+    authorization_servers: [issuer()],
+    scopes_supported: SCOPES,
+    bearer_methods_supported: ["header"],
+  };
+}
+
+const NO_STORE = {
+  "content-type": "application/json; charset=utf-8",
+  "cache-control": "no-store",
+  "x-content-type-options": "nosniff",
+};
+
+export function reply(body: unknown, status = 200, extra: Record<string, string> = {}): Response {
+  return new Response(body === null ? null : JSON.stringify(body), { status, headers: { ...NO_STORE, ...extra } });
+}
+
+const refuse = (error: string, description: string, status = 400) =>
+  reply({ error, error_description: description }, status);
+
+export async function sha256Hex(s: string): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+  return Array.from(d, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** PKCE S256: base64url(sha256(verifier)). */
+export async function pkceChallenge(verifier: string): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  return btoa(String.fromCharCode(...d)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function newToken(prefix: string): string {
+  return prefix +
+    Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
+  const { data, error } = await serviceClient().rpc(name, args);
+  if (error) throw pgErrorToHttp(error, "database error");
+  return data as T;
+}
+
+export const isAccessToken = (t: string) => ACCESS_RE.test(t);
+
+const MAX_BODY = 20_000;
+
+async function body(req: Request): Promise<string> {
+  const text = await req.text();
+  if (text.length > MAX_BODY) throw new HttpError(413, "PAYLOAD_TOO_LARGE", "request body too large");
+  return text;
+}
+
+/** RFC 7591. Open, as MCP needs, but the database only takes the redirect addresses on its list. */
+export async function register(req: Request): Promise<Response> {
+  let b: Record<string, unknown>;
+  try {
+    b = JSON.parse(await body(req));
+    if (!b || typeof b !== "object" || Array.isArray(b)) throw new Error();
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
+    return refuse("invalid_client_metadata", "The body must be a JSON object.");
+  }
+  const uris = b.redirect_uris;
+  if (
+    !Array.isArray(uris) || uris.length < 1 || uris.length > 5 ||
+    uris.some((u) => typeof u !== "string" || u.length > 300)
+  ) {
+    return refuse("invalid_redirect_uri", "Give one to five redirect_uris.");
+  }
+  if (b.token_endpoint_auth_method !== undefined && b.token_endpoint_auth_method !== "none") {
+    return refuse(
+      "invalid_client_metadata",
+      "Only public clients (token_endpoint_auth_method none) with PKCE are supported.",
+    );
+  }
+  const r = await rpc<Record<string, string>>("mcp_register_client", {
+    p_client_name: typeof b.client_name === "string" ? b.client_name.slice(0, 200) : "",
+    p_redirect_uris: uris,
+  });
+  if (r.error === "temporarily_unavailable") {
+    return refuse(r.error, "Too many apps registered just now. Try again later.", 429);
+  }
+  if (r.error) {
+    return refuse(r.error, "Bank Ledger only connects to Claude, ChatGPT and programs on your own computer.");
+  }
+  return reply({
+    client_id: r.client_id,
+    client_id_issued_at: Math.floor(Date.now() / 1000),
+    client_name: r.client_name,
+    redirect_uris: uris,
+    grant_types: ["authorization_code", "refresh_token"],
+    response_types: ["code"],
+    token_endpoint_auth_method: "none",
+  }, 201);
+}
+
+/** RFC 6749 §3.2: parameters must not repeat, so a proxy and this server can't read two values. */
+async function form(req: Request): Promise<URLSearchParams | null> {
+  if (!/^application\/x-www-form-urlencoded\b/i.test(req.headers.get("content-type") ?? "")) return null;
+  const p = new URLSearchParams(await body(req));
+  return new Set(p.keys()).size === [...p.keys()].length ? p : null;
+}
+
+function sameResource(p: URLSearchParams): boolean {
+  const r = p.get("resource");
+  return r === null || r.replace(/\/+$/, "") === resourceUrl();
+}
+
+export async function token(req: Request): Promise<Response> {
+  const p = await form(req);
+  if (!p) return refuse("invalid_request", "Send each parameter once, form-encoded.");
+  if (!sameResource(p)) return refuse("invalid_target", "That resource is not this server.");
+  const access = newToken(ACCESS_PREFIX);
+  const refresh = newToken(REFRESH_PREFIX);
+  const clientId = p.get("client_id") ?? "";
+  let r: { error?: string; expires_in?: number; can_write?: boolean };
+
+  if (p.get("grant_type") === "authorization_code") {
+    const code = p.get("code") ?? "";
+    const verifier = p.get("code_verifier") ?? "";
+    if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) {
+      return refuse("invalid_request", "A PKCE code_verifier is required.");
+    }
+    if (!CODE_RE.test(code)) return refuse("invalid_grant", "The code is not valid.");
+    r = await rpc("mcp_exchange_code", {
+      p_code_hash: await sha256Hex(code),
+      p_client_id: clientId,
+      p_redirect_uri: p.get("redirect_uri") ?? "",
+      p_code_challenge: await pkceChallenge(verifier),
+      p_resource: resourceUrl(),
+      p_access_hash: await sha256Hex(access),
+      p_refresh_hash: await sha256Hex(refresh),
+    });
+  } else if (p.get("grant_type") === "refresh_token") {
+    const old = p.get("refresh_token") ?? "";
+    if (!REFRESH_RE.test(old)) return refuse("invalid_grant", "The refresh token is not valid.");
+    r = await rpc("mcp_refresh", {
+      p_refresh_hash: await sha256Hex(old),
+      p_client_id: clientId,
+      p_resource: resourceUrl(),
+      p_new_access_hash: await sha256Hex(access),
+      p_new_refresh_hash: await sha256Hex(refresh),
+    });
+  } else {
+    return refuse("unsupported_grant_type", "Use authorization_code or refresh_token.");
+  }
+  if (r.error) return refuse(r.error, "This sign-in is no longer valid. Connect again.");
+  return reply({
+    access_token: access,
+    token_type: "Bearer",
+    expires_in: r.expires_in,
+    refresh_token: refresh,
+    scope: r.can_write ? SCOPES.join(" ") : SCOPES[0],
+  });
+}
+
+/** RFC 7009: always 200, so it can't be used to test tokens. */
+export async function revoke(req: Request): Promise<Response> {
+  const p = await form(req);
+  const t = p?.get("token") ?? "";
+  if (!p || !t) return refuse("invalid_request", "Send the token, form-encoded.");
+  if (ACCESS_RE.test(t) || REFRESH_RE.test(t)) await rpc("mcp_revoke_token", { p_token_hash: await sha256Hex(t) });
+  return reply({}, 200);
+}

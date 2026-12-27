@@ -486,6 +486,10 @@ verify_jwt = false
 [functions.zerodha-sync]
 verify_jwt = false
 
+# The MCP server (docs/mcp.md): takes only the access tokens it issued itself, never a Supabase JWT.
+[functions.mcp]
+verify_jwt = false
+
 [functions.member-invite]
 verify_jwt = false
 

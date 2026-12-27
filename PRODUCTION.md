@@ -203,7 +203,7 @@ reads a key it doesn't list.
 | `MS_OAUTH_CLIENT_ID`, `MS_OAUTH_CLIENT_SECRET` | the Azure app registration (§6); moved from the legacy DB at cutover. The secret expires: rotate it per §6.5 | set (secret failed 2026-10-14) |
 | `GMAIL_PUSH_AUDIENCE` | `https://<project-ref>.supabase.co/functions/v1/gmail-push` | set |
 | `GMAIL_PUSH_SA_EMAIL`, `GMAIL_PUBSUB_TOPIC` | §5: `gmail-push-invoker@<gcp-project>.iam.gserviceaccount.com`, `projects/<gcp-project>/topics/gmail-statements` | set |
-| `ALLOWED_ORIGINS` | the Vercel production URL(s), comma-separated | set |
+| `ALLOWED_ORIGINS` | the Vercel production URL(s), comma-separated. The **first** is also the MCP server's OAuth issuer and must equal the issuer in `https://<web-host>/.well-known/oauth-authorization-server` ([docs/mcp.md](docs/mcp.md)) | set |
 
 ```bash
 # 1. Fill in the missing lines with an editor (not `echo`, which lands in shell history).
@@ -274,7 +274,7 @@ Deploy every function. Each one's `verify_jwt = false` comes from `supabase/conf
 
 ```bash
 supabase functions deploy --project-ref <project-ref>
-# statements-upload sms-ingest worker gmail-push gmail-watch-renew outlook-poll ops-monitor fx-rates metal-prices stock-prices termsheet-extract rl360-sync swissquote-sync zerodha-sync member-invite
+# statements-upload sms-ingest worker gmail-push gmail-watch-renew outlook-poll ops-monitor fx-rates metal-prices stock-prices termsheet-extract rl360-sync swissquote-sync zerodha-sync member-invite mcp
 ```
 
 Smoke test (`CRON_SECRET` exported from the same file as in §2.4):
@@ -304,6 +304,7 @@ curl -s -X POST https://<project-ref>.supabase.co/functions/v1/worker \
 | `ledger-ops-monitor` | `*/15 * * * *` | `ops-monitor` → Sentry plus the `ops-heartbeat` check-in |
 | `ledger-gmail-watch-renew` | `0 3 * * *` | `gmail-watch-renew` |
 | `ledger-outlook-poll` | `5 * * * *` | `outlook-poll` |
+| `ledger-mcp-cleanup` | `37 23 * * *` | `private.mcp_cleanup()`: spent sign-in codes, old AI app call records, apps that never connected |
 | `ledger-cron-history-purge` | `50 23 * * *` | delete `cron.job_run_details` older than 7 days |
 
 Check job health with `select jobname, schedule, active from cron.job;` and
@@ -490,6 +491,7 @@ echo "$PARSER_URL"; curl -s "$PARSER_URL/health"      # the URL is not a secret
 | `SENTRY_PROJECT` | `credit-card-ledger-apps` (also the `vite.config.ts` default) |
 | `VITE_TESTFLIGHT_URL` | optional: the Friends & Family public TestFlight link (§7). Shows the TestFlight button in Settings → iPhone SMS; leave unset to hide it |
 | `LEDGER_APPLE_APP_IDS` | `<apple-team-id>.<bundle-prefix>` (comma-separated for more apps): the build writes `/.well-known/apple-app-site-association` from it (passkeys' `webcredentials`). **Required**: without it the file is not served and iOS passkeys stop working |
+| `LEDGER_WEB_ORIGIN` | optional: this app's production origin, the issuer in `/.well-known/oauth-authorization-server` (AI app connections). Unset, the build uses Vercel's `VERCEL_PROJECT_PRODUCTION_URL` |
 
 The production values are in the gitignored `apps/web/.env.production.local`, which holds
 exactly these names: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SENTRY_DSN`,

@@ -71,6 +71,7 @@ a `deno test` guard enforces this.
 | `outlook-poll` | pg_cron hourly | Microsoft Graph delta over Inbox, DeletedItems and Archive. Resumable within `OUTLOOK_BUDGET_MS`. Replaces the legacy GitHub Actions cron. |
 | `ops-monitor` | pg_cron every 15 min | Reads `ops_health()` and raises one Sentry issue per problem type, then sends the `ops-heartbeat` cron check-in. |
 | `member-invite` | User JWT (owner) | Adds a member (`add_profile_member` as the caller) and, for an email with no Auth user (sign-ups are off), sends the Auth invite with the service client; `resend` re-sends to a never-confirmed member. Rate-limited per caller and per address; the invite redirects only to the caller's own origin. |
+| `mcp` | Its own access tokens only (`blma_…`), issued after a person approves on the web app's `/oauth/authorize`. A Supabase JWT, service token or API key gets 401. | The MCP server for Claude and ChatGPT: OAuth 2.1 endpoints and one POST endpoint whose tools each run a fixed statement through `mcp_call`, as that person on one ledger, masked. Design and security model: [docs/mcp.md](docs/mcp.md). |
 | `metal-prices` | pg_cron every 6 hours (`7 */6 * * *`) | Gold at the Dubai Jewellery Group's retail rates by karat (dubaicityofgold.com, else Khaleej Times' 24K), Dubai retail silver per kilo (Khaleej Times JSON-LD), spot gold and silver for reference (gold-api.com, else Swissquote); `record_metal_prices` converts to AED per gram and refuses a jump over 50%. |
 | `stock-prices` | pg_cron Mon–Sat 22:30 UTC (`30 22 * * 1-6`), or an owner's JWT after adding a note | Daily closes of every share a structured note follows (and shares a note delivered, and `security` holdings entered by hand with a symbol and no broker behind them, valued at the latest close) from Yahoo Finance's chart endpoint (no key; query2 when query1 refuses), from 5 days before the last stored close or 7 days before the note's strike (a hand-entered share's acquired date), a session still trading left out; `record_security_prices`, then `settle_structured_notes` posts coupons, autocalls and maturities. A symbol it cannot price fails the cron run (Sentry). |
 | `termsheet-extract` | User JWT (owner), multipart PDF | Stores the term sheet in `term-sheets`, sends it to Claude (`TERMSHEET_LLM_MODEL`, default `claude-sonnet-5-5`) as a document with a JSON schema, and normalises the answer into the termsheet-v1 draft (`docs/contracts/termsheet-v1.md`) with warnings for the review: printed levels that disagree with the initial level, half coupons or autocalls, dates out of order, a payout without a 0% branch or that falls as the worst share rises, and features it does not model. Nothing from the document is logged. |
@@ -1070,6 +1071,7 @@ all-profiles run, purges `document_events` older than 90 days first):
 | `ledger-llm-enqueue` | `0 18 * * *` | `private.enqueue_llm_categorize()` |
 | `ledger-legacy-choices` | `45 22 * * *` | `private.legacy_choices_cron()`: applies staged legacy category choices once per transaction (never over a later user edit), then unschedules itself when nothing is pending or 30 days after staging. Leftovers: `private.legacy_unmatched_choices()` |
 | `ledger-cron-history-purge` | `50 23 * * *` | deletes `cron.job_run_details` older than 7 days |
+| `ledger-mcp-cleanup` | `37 23 * * *` | `private.mcp_cleanup()`: spent codes, old call records, apps that never connected |
 | `ledger-ops-monitor` | `*/15 * * * *` | `ops-monitor` function |
 | `ledger-gmail-watch-renew` | `0 3 * * *` | `gmail-watch-renew` function |
 | `ledger-outlook-poll` | `5 * * * *` | `outlook-poll` function |
@@ -1164,6 +1166,16 @@ Realtime publishes `transactions`, `sms_messages`, `documents`, `match_reviews`,
   profile. `X-Profile-Key` is checked for consistency only, to keep the scraper contract.
 
 ---
+
+### AI app connections (MCP)
+
+An AI app holds an opaque token for one connection: one person, one ledger, read only or not
+(`private.mcp_connections`). `public.mcp_call` (service role only) resolves it, sets the request's claims
+to that person plus `mcp_connection` / `mcp_profile` / `mcp_write`, steps down to role `authenticated`
+and runs one statement from `private.mcp_operation()`. `authz.my_profile_codes`,
+`authz.my_owned_profile_codes`, `authz.is_super_admin` and `private.assert_member` read those claims, so
+RLS and every RPC narrow to that ledger. Those claims can't come from a signed-in person's JWT. Details:
+[docs/mcp.md](docs/mcp.md).
 
 ## 9. SMS capture on iOS
 

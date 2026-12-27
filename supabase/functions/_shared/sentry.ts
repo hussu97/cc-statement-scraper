@@ -50,11 +50,12 @@ export function isSensitiveKey(key: string): boolean {
 // style addresses are emails too and are filtered the same way.
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
 
-/** Remove bearer tokens, service tokens, JWTs, email addresses and URL query strings from free text. */
+/** Remove bearer tokens, service tokens, MCP tokens, JWTs, email addresses and URL query strings from free text. */
 export function scrubString(s: string): string {
   return s
     .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, `Bearer ${FILTERED}`)
     .replace(/ccs_[0-9a-f]{16,}/gi, FILTERED)
+    .replace(/blm[acr]_[0-9a-f]{16,}/gi, FILTERED)
     .replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g, FILTERED)
     .replace(/(https?:\/\/[^\s?#"']+)\?[^\s#"']*/gi, `$1?${FILTERED}`)
     .replace(EMAIL_RE, "[email]");

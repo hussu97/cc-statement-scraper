@@ -158,6 +158,7 @@ Production is a Supabase project, the parser on Cloud Run `ccs-parser` (`me-cent
 | Explicit staging, production confirmation, no secret printing, `legacy`/`backend/` kept (§9, §11) | `.claude/hooks/guard.py` (Claude Code PreToolUse), tested by `guard_test.py` |
 | No real personal or production values in commits (§14) | pre-commit and pre-push public-repo denylist (local `.git/info/sensitive-patterns`) |
 | `supabase config push` only with the production identity in `supabase/.env` (§14.2) | `.claude/hooks/guard.py` `check_config_push` |
+| MCP: every app RPC is a tool or left out for a reason; tools match the database; no tool returns a credential or whole number (§15) | `supabase/functions/_tests/mcp_test.ts`, `supabase/tests/88_mcp.test.sql` |
 | No crawling or indexing of the web app (§14.3) | `apps/web/src/test/vercel-config.test.ts`, `scripts/ci/web-smoke.sh` |
 
 ## 14. Public repository
@@ -169,3 +170,10 @@ The repository is public (free CI minutes). Nothing in it, or in a commit messag
 3. **The web app is not for crawlers**: `robots.txt` disallows everything, `X-Robots-Tag`/robots meta say noindex, and crawler user agents are redirected (`apps/web/vercel.json`); no meta description, Open Graph, sitemap or structured data.
 4. **Enforced locally**: the pre-commit and pre-push denylist (pre-push also refuses a branch still on the pre-rewrite history) reads `$(git rev-parse --git-common-dir)/info/sensitive-patterns` (real values, never committed); keep it current when a new real value appears.
 5. **Nothing inferable either.** Synthetic data must not sit close enough to the real thing that someone could work it out, profile the owner or use it to target an account. That rules out real amounts, quantities, prices, rates, dates, counts and tails with only the name swapped; near copies (a balance moved by a few percent, a card tail with one digit changed, the same share count, vest date or salary day); a mix of employer, institution, instrument, city and date that narrows to a person; and wording that describes a real holding, account or habit ("her vested shares", "the card used for rent"). When a feature is built for a real case, the tests, docs, comments, CHANGELOG, commit message, PR text and branch name describe the general case with unrelated numbers; the real values go only into production, through the app or an approved write. This covers every git-tracked file. The denylist can't catch a near copy, so check by eye before every commit: could someone who knows the owner match this line to them?
+
+## 15. MCP server (`supabase/functions/mcp`) — detail in [`docs/mcp.md`](docs/mcp.md)
+
+1. **What the apps can do, an AI app can do, except credentials, access and files.** A new RPC or table in the web or iOS app gets a tool in the same change, or a line in `LEFT_OUT` (`_tests/mcp_test.ts`) saying why not.
+2. **The database decides.** A tool is one fixed statement in `private.mcp_operation()` with bound arguments, filtered by `profile_code = $2`. No tool that takes SQL, a table name or a ledger.
+3. **Never reachable:** passwords, customer ids, tokens, mailbox secrets, raw SMS text, stored files, members, and whole card, account or IBAN numbers. A new result key that identifies one of these goes into `private.mcp_mask()`.
+4. **One person, one ledger.** New authorisation code reads `authz.*` / `private.assert_member`, which narrow to the connection. Never test `auth.uid()` alone for access to a ledger.

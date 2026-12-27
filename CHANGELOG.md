@@ -1,5 +1,21 @@
 # Changelog
 
+## Connect Claude or ChatGPT to a ledger (MCP) — 2026-12-27
+
+### Backend (Supabase)
+
+- **feat** MCP server (`mcp` Edge Function, migrations `20261227100000` and `20261227100100`, guide `docs/mcp.md`): 49 reads and 35 changes covering what the web and iOS apps do. It is its own OAuth 2.1 server (PKCE, rotating opaque tokens stored as hashes, replay ends the connection); only people in `private.mcp_users` can connect, each connection is one person on one ledger, and read only unless they allow changes. While an operation runs, `authz.my_profile_codes`, `authz.my_owned_profile_codes`, `authz.is_super_admin` and `private.assert_member` narrow to that ledger, so a super admin's wider view never reaches an app.
+- **feat** Nothing an app reads can hold a bank login, password, token, message text or file, and card, account and IBAN numbers show their last four digits (`private.mcp_mask`, repeated in `mcp/mask.ts`). Every call is recorded; `audit_events` says which connection made a change. Nightly `ledger-mcp-cleanup`.
+- **test** pgTAP `88_mcp` calls every tool against planted secrets and covers cross-ledger access, replay, expiry and revocation; `_tests/mcp_test.ts` fails when the apps gain an RPC that is neither a tool nor left out for a reason.
+
+### Web
+
+- **feat** `/oauth/authorize` approves an AI app (ledger, allow changes, a sign-in from the last ten minutes), and Settings → AI apps lists connections, disconnects them and shows what they changed. The build writes `/.well-known/oauth-authorization-server`.
+
+### Docs
+
+- `docs/mcp.md`: connecting, what is never available, the security model, adding a tool.
+
 ## An export row the bank rewords is no longer counted twice — 2026-12-23
 
 ### Backend (Supabase)

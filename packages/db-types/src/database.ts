@@ -4779,6 +4779,67 @@ export type Database = {
         Args: { p_sms_code: string }
         Returns: boolean
       }
+      mcp_authorization_details: {
+        Args: { p_client_id: string; p_redirect_uri: string }
+        Returns: Json
+      }
+      mcp_authorize: {
+        Args: {
+          p_can_write: boolean
+          p_client_id: string
+          p_code_challenge: string
+          p_profile_code: string
+          p_redirect_uri: string
+          p_resource: string
+        }
+        Returns: string
+      }
+      mcp_call: {
+        Args: {
+          p_access_hash: string
+          p_args?: Json
+          p_idempotency_key?: string
+          p_resource: string
+          p_tool: string
+        }
+        Returns: Json
+      }
+      mcp_connections: { Args: never; Returns: Json }
+      mcp_disconnect: {
+        Args: { p_connection_code: string }
+        Returns: undefined
+      }
+      mcp_exchange_code: {
+        Args: {
+          p_access_hash: string
+          p_client_id: string
+          p_code_challenge: string
+          p_code_hash: string
+          p_redirect_uri: string
+          p_refresh_hash: string
+          p_resource: string
+        }
+        Returns: Json
+      }
+      mcp_refresh: {
+        Args: {
+          p_client_id: string
+          p_new_access_hash: string
+          p_new_refresh_hash: string
+          p_refresh_hash: string
+          p_resource: string
+        }
+        Returns: Json
+      }
+      mcp_register_client: {
+        Args: { p_client_name: string; p_redirect_uris: string[] }
+        Returns: Json
+      }
+      mcp_revoke_token: { Args: { p_token_hash: string }; Returns: undefined }
+      mcp_session: {
+        Args: { p_access_hash: string; p_resource: string }
+        Returns: Json
+      }
       merchant_context: {
         Args: { p_merchant_code: string; p_profile_code: string }
         Returns: Json
